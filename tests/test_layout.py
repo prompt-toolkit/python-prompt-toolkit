@@ -1,10 +1,21 @@
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
+from prompt_toolkit.application import Application
+from prompt_toolkit.application.current import set_app
+from prompt_toolkit.buffer import Buffer
+from prompt_toolkit.data_structures import Point
+from prompt_toolkit.document import Document
+from prompt_toolkit.input import DummyInput
 from prompt_toolkit.layout import InvalidLayoutError, Layout
 from prompt_toolkit.layout.containers import HSplit, VSplit, Window
 from prompt_toolkit.layout.controls import BufferControl
+from prompt_toolkit.layout.mouse_handlers import MouseHandlers
+from prompt_toolkit.layout.screen import Screen, WritePosition
+from prompt_toolkit.output import DummyOutput
 
 
 def test_layout_class():
@@ -51,3 +62,40 @@ def test_layout_class():
 def test_create_invalid_layout():
     with pytest.raises(InvalidLayoutError):
         Layout(HSplit([]))
+
+
+@pytest.mark.parametrize(
+    ("text", "cursor", "prefix", "expected_column"),
+    [
+        ("abcd ef", 4, "", 0),
+        ("abcd", 4, "", 0),
+        ("abc界!", 3, "", 0),
+        ("abcde", 2, "| ", 2),
+    ],
+)
+def test_wrapped_cursor_stays_in_single_row_window(
+    text: str, cursor: int, prefix: str, expected_column: int
+) -> None:
+    buffer = Buffer(document=Document(text, cursor_position=cursor))
+    window = Window(
+        content=BufferControl(buffer=buffer),
+        wrap_lines=True,
+        get_line_prefix=(lambda *_: prefix) if prefix else None,
+    )
+    app = Application(layout=Layout(window), input=DummyInput(), output=DummyOutput())
+    screen = Screen()
+
+    async def render() -> None:
+        with set_app(app):
+            window.write_to_screen(
+                screen,
+                MouseHandlers(),
+                WritePosition(xpos=0, ypos=1, width=4, height=1),
+                parent_style="",
+                erase_bg=False,
+                z_index=None,
+            )
+        await app.cancel_and_wait_for_background_tasks()
+
+    asyncio.run(render())
+    assert screen.get_cursor_position(window) == Point(x=expected_column, y=1)
