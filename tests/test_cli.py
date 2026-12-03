@@ -6,6 +6,7 @@ input and check the result.
 from __future__ import annotations
 
 from functools import partial
+from unittest.mock import patch
 
 import pytest
 
@@ -69,6 +70,45 @@ def test_simple_text_input():
     result, cli = _feed_cli_with_input("hello\r")
     assert result.text == "hello"
     assert cli.current_buffer.text == "hello"
+
+
+@pytest.mark.parametrize(
+    ("message", "rendered"),
+    [("", ""), ("\nX", "X"), ([("bg:ansired", " ")], " ")],
+)
+def test_render_empty_prompt_lines(message, rendered):
+    output = DummyOutput()
+    with create_pipe_input() as inp, patch.object(output, "write") as write:
+        inp.send_text("\r")
+        assert PromptSession(message, input=inp, output=output).prompt() == ""
+
+    characters = "".join(call.args[0] for call in write.call_args_list)
+    assert set(characters.replace("\r", "").replace("\n", "")) == set(rendered)
+
+
+def test_clearing_last_character_erases_the_cell():
+    output = DummyOutput()
+    erased = False
+    with create_pipe_input() as inp, patch.object(output, "write") as write:
+        session = PromptSession(input=inp, output=output)
+
+        def after_render(app):
+            nonlocal erased
+            if app.is_done:
+                return
+            if app.current_buffer.text:
+                write.reset_mock()
+                inp.send_text("\x08")
+            else:
+                erased = erased or any(
+                    call.args == (" ",) for call in write.call_args_list
+                )
+                inp.send_text("\r")
+
+        session.app.after_render += after_render
+        assert session.prompt(default="X") == ""
+
+    assert erased
 
 
 def test_emacs_cursor_movements():

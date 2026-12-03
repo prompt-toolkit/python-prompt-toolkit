@@ -203,6 +203,20 @@ def _output_screen_diff(
 
         # Loop over the columns.
         c = 0  # Column counter.
+        # Empty rows still visit column zero. Skip a style-only change to an
+        # unstyled blank, keeping writes that erase content or send an escape.
+        if new_max_line_len == 0:
+            new_char = new_row[0]
+            old_char = previous_row[0]
+            if (
+                new_char.char == old_char.char == " "
+                and new_char.style != old_char.style
+                and not style_string_has_style[new_char.style]
+                and not style_string_has_style[old_char.style]
+                and 0 not in zero_width_escapes_row
+            ):
+                c = 1
+
         while c <= new_max_line_len:
             new_char = new_row[c]
             old_char = previous_row[c]
