@@ -311,7 +311,15 @@ class Document:
         """
         Given an index for the text, return the corresponding (row, col) tuple.
         (0-based. Returns (0, 0) for index=0.)
+
+        Indexes outside the text are clamped to the start/end of the text.
         """
+        # Clamp before looking the line up. A negative index would otherwise
+        # select a line from the end of the document (bisect gives row -1)
+        # and produce a negative (row, col) pair, and an index past the end
+        # would produce a column past the end of the last line.
+        index = max(0, min(index, len(self.text)))
+
         # Find start of this line.
         row, row_index = self._find_line_start_index(index)
         col = index - row_index
