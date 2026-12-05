@@ -66,6 +66,19 @@ def test_translate_index_to_position(document):
     assert pos == (0, 0)
 
 
+def test_translate_index_to_position_clamps_out_of_range_index():
+    # A negative index used to select a line from the end of the document
+    # (bisect gives row -1) and produce a negative (row, col) pair, and an
+    # index past the end produced a column past the end of the last line.
+    # Both are clamped to the start/end of the text, mirroring
+    # translate_row_col_to_index (see #2097).
+    document = Document("one\ntwo\nthree")
+    for index in (-1, -2, -100):
+        assert document.translate_index_to_position(index) == (0, 0)
+    assert document.translate_index_to_position(100) == (2, 5)
+    assert document.translate_index_to_position(len("one\ntwo\nthree")) == (2, 5)
+
+
 def test_is_cursor_at_the_end(document):
     assert Document("hello", 5).is_cursor_at_the_end
     assert not Document("hello", 4).is_cursor_at_the_end
