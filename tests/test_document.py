@@ -14,6 +14,16 @@ def document():
     )
 
 
+def test_cursor_position_beyond_text_is_rejected():
+    with pytest.raises(AssertionError, match="cursor_position=4, len_text=3"):
+        Document("abc", cursor_position=4)
+
+
+def test_cursor_position_at_end_is_valid():
+    assert Document("abc", cursor_position=3).cursor_position == 3
+    assert Document("abc").cursor_position == 3
+
+
 def test_current_char(document):
     assert document.current_char == "e"
     assert document.char_before_cursor == "n"

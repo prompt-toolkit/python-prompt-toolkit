@@ -99,9 +99,10 @@ class Document:
     ) -> None:
         # Check cursor position. It can also be right after the end. (Where we
         # insert text.)
-        assert cursor_position is None or cursor_position <= len(text), AssertionError(
-            f"cursor_position={cursor_position!r}, len_text={len(text)!r}"
-        )
+        if cursor_position is not None and cursor_position > len(text):
+            raise AssertionError(
+                f"cursor_position={cursor_position!r}, len_text={len(text)!r}"
+            )
 
         # By default, if no cursor position was given, make sure to put the
         # cursor position is at the end of the document. This is what makes
