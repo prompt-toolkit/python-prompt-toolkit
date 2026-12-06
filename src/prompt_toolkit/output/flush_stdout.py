@@ -68,8 +68,8 @@ def _blocking_io(io: IO[str]) -> Iterator[None]:
     try:
         fd = io.fileno()
         blocking = os.get_blocking(fd)
-    except:  # noqa
-        # Failed somewhere.
+    except (AttributeError, OSError, ValueError):
+        # No usable file descriptor.
         # `get_blocking` can raise `OSError`.
         # The io object can raise `AttributeError` when no `fileno()` method is
         # present if we're not a real file object.
