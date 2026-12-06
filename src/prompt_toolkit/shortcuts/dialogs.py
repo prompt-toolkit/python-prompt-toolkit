@@ -124,7 +124,12 @@ def input_dialog(
         return True  # Keep text.
 
     def ok_handler() -> None:
-        get_app().exit(result=textfield.text)
+        # Validate like pressing Enter in the text field does. On failure,
+        # keep the dialog open and move the focus back to the text field.
+        if textfield.buffer.validate(set_cursor=True):
+            get_app().exit(result=textfield.text)
+        else:
+            get_app().layout.focus(textfield)
 
     ok_button = Button(text=ok_text, handler=ok_handler)
     cancel_button = Button(text=cancel_text, handler=_return_none)
