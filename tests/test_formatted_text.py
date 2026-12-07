@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from prompt_toolkit.formatted_text import (
     ANSI,
     HTML,
@@ -277,6 +279,22 @@ def test_html_interpolation():
 
     value = HTML('<style fg="%s">x</style>') % 'a"bg="b'
     assert to_formatted_text(value) == [('fg:a"bg="b', "x")]
+
+
+def test_html_attribute_whitespace_injection():
+    # The fg/bg value becomes one token of the style string, which is split on
+    # any whitespace. A non-space whitespace character (non-breaking space, line
+    # separator, ...) must be rejected like a plain space, otherwise an
+    # interpolated value injects extra style tokens.
+    with pytest.raises(ValueError):
+        HTML("<style fg='{}'>x</style>").format("ansired\xa0reverse\xa0hidden")
+
+    with pytest.raises(ValueError):
+        HTML('<style bg="%s">x</style>') % ("ansired" + chr(0x2028) + "bold")
+
+    # A plain space is still rejected.
+    with pytest.raises(ValueError):
+        HTML('<style fg="a b">x</style>')
 
 
 def test_merge_formatted_text():

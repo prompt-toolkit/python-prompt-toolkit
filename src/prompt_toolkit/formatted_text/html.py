@@ -72,12 +72,16 @@ class HTML:
                         if k == "color":
                             fg = v  # Alias for 'fg'.
 
-                    # Check for spaces in attributes. This would result in
-                    # invalid style strings otherwise.
-                    if " " in fg:
-                        raise ValueError('"fg" attribute contains a space.')
-                    if " " in bg:
-                        raise ValueError('"bg" attribute contains a space.')
+                    # Reject whitespace in attributes. The style string is
+                    # split on any whitespace (str.split()) when it is parsed,
+                    # so a whitespace character other than a plain space (a
+                    # non-breaking space, a line separator, ...) would slip past
+                    # a `" " in` check and let an interpolated value inject extra
+                    # style tokens (reverse, hidden, another bg, ...).
+                    if any(c.isspace() for c in fg):
+                        raise ValueError('"fg" attribute contains whitespace.')
+                    if any(c.isspace() for c in bg):
+                        raise ValueError('"bg" attribute contains whitespace.')
 
                     if add_to_name_stack:
                         name_stack.append(child.nodeName)
