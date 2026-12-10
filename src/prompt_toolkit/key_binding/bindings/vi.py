@@ -1104,7 +1104,7 @@ def load_vi_bindings() -> KeyBindingsBase:
 
     def create_delete_and_change_operators(
         delete_only: bool, with_register: bool = False
-    ) -> None:
+    ) -> OperatorFunction:
         """
         Delete and change operators.
 
@@ -1139,8 +1139,12 @@ def load_vi_bindings() -> KeyBindingsBase:
             if not delete_only:
                 event.app.vi_state.input_mode = InputMode.INSERT
 
-    create_delete_and_change_operators(False, False)
-    create_delete_and_change_operators(False, True)
+        return delete_or_change_operator
+
+    change_operators = (
+        create_delete_and_change_operators(False, False),
+        create_delete_and_change_operators(False, True),
+    )
     create_delete_and_change_operators(True, False)
     create_delete_and_change_operators(True, True)
 
@@ -1248,27 +1252,39 @@ def load_vi_bindings() -> KeyBindingsBase:
         """
         return TextObject(event.current_buffer.document.get_end_of_line_position())
 
+    def forward_word(event: E, *, WORD: bool) -> TextObject:
+        document = event.current_buffer.document
+        # From a non-blank character, cw and cW change through the end of the
+        # word. Include the current position when it is already a word ending.
+        if (
+            document.current_char
+            and not document.current_char.isspace()
+            and event.app.vi_state.operator_func in change_operators
+        ):
+            end = document.find_next_word_ending(
+                include_current_position=True, count=event.arg, WORD=WORD
+            )
+            if end is not None:
+                return TextObject(end - 1, type=TextObjectType.INCLUSIVE)
+
+        return TextObject(
+            document.find_next_word_beginning(count=event.arg, WORD=WORD)
+            or document.get_end_of_document_position()
+        )
+
     @text_object("w")
     def _word_forward(event: E) -> TextObject:
         """
         'word' forward. 'cw', 'dw', 'w': Delete/change/move one word.
         """
-        return TextObject(
-            event.current_buffer.document.find_next_word_beginning(count=event.arg)
-            or event.current_buffer.document.get_end_of_document_position()
-        )
+        return forward_word(event, WORD=False)
 
     @text_object("W")
     def _WORD_forward(event: E) -> TextObject:
         """
         'WORD' forward. 'cW', 'dW', 'W': Delete/change/move one WORD.
         """
-        return TextObject(
-            event.current_buffer.document.find_next_word_beginning(
-                count=event.arg, WORD=True
-            )
-            or event.current_buffer.document.get_end_of_document_position()
-        )
+        return forward_word(event, WORD=True)
 
     @text_object("e")
     def _end_of_word(event: E) -> TextObject:

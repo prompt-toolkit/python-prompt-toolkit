@@ -623,6 +623,26 @@ def test_vi_operators():
     assert result.text == "o"
 
 
+@pytest.mark.parametrize(
+    ("text", "keys", "expected"),
+    [
+        ("brew search xonsh", "0wcw", "brew X xonsh"),
+        ("abc.def xyz", "0cw", "X.def xyz"),
+        ("abc.def xyz", "0cW", "X xyz"),
+        ("abc xyz", "02lcw", "abX xyz"),
+        ("abc  xyz", "03lcw", "abcXxyz"),
+        ("aaa bbb ccc", "0c2w", "X ccc"),
+        ("aaa bbb ccc  ", "09cw", "X"),
+        ("aaa bbb ccc", "0dwi", "Xbbb ccc"),
+    ],
+)
+def test_vi_word_operators(text, keys, expected):
+    result, _ = _feed_cli_with_input(
+        f"{text}\x1b{keys}X\r", editing_mode=EditingMode.VI
+    )
+    assert result.text == expected
+
+
 def test_vi_text_objects():
     feed = partial(_feed_cli_with_input, editing_mode=EditingMode.VI)
 
