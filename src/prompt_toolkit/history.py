@@ -279,18 +279,22 @@ class FileHistory(History):
 
                 strings.append(string)
 
-        if os.path.exists(self.filename):
-            with open(self.filename, "rb") as f:
-                for line_bytes in f:
-                    line = line_bytes.decode("utf-8", errors="replace")
+        try:
+            f = open(self.filename, "rb")
+        except FileNotFoundError:
+            return iter(())
 
-                    if line.startswith("+"):
-                        lines.append(line[1:])
-                    else:
-                        add()
-                        lines = []
+        with f:
+            for line_bytes in f:
+                line = line_bytes.decode("utf-8", errors="replace")
 
-                add()
+                if line.startswith("+"):
+                    lines.append(line[1:])
+                else:
+                    add()
+                    lines = []
+
+            add()
 
         # Reverse the order, because newest items have to go first.
         return reversed(strings)
