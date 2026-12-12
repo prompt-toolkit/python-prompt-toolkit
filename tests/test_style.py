@@ -1,6 +1,13 @@
 from __future__ import annotations
 
-from prompt_toolkit.styles import Attrs, Style, SwapLightAndDarkStyleTransformation
+import pytest
+
+from prompt_toolkit.styles import (
+    Attrs,
+    Style,
+    SwapLightAndDarkStyleTransformation,
+    parse_color,
+)
 
 
 def test_style_from_dict():
@@ -290,3 +297,16 @@ def test_swap_light_and_dark_style_transformation():
     )
 
     assert transformation.transform_attrs(before) == after
+
+
+def test_parse_color_hex():
+    assert parse_color("#ff0000") == "ff0000"
+    assert parse_color("#f00") == "ff0000"
+
+    # Invalid hex digits used to be accepted here and only failed later,
+    # when the color was converted to RGB values for display.
+    with pytest.raises(ValueError, match="Wrong color format"):
+        parse_color("#gggggg")
+
+    with pytest.raises(ValueError, match="Wrong color format"):
+        parse_color("#12g")
