@@ -274,8 +274,8 @@ class FileHistory(History):
 
         def add() -> None:
             if lines:
-                # Join and drop trailing newline.
-                string = "".join(lines)[:-1]
+                # A history file may end without a newline.
+                string = "".join(lines).removesuffix("\n")
 
                 strings.append(string)
 
