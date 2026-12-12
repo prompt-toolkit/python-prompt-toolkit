@@ -135,7 +135,7 @@ class AutoSuggestFromHistory(AutoSuggest):
             # Find first matching line in history.
             for string in reversed(list(history.get_strings())):
                 for line in reversed(string.splitlines()):
-                    if line.startswith(text):
+                    if line.startswith(text) and len(line) > len(text):
                         return Suggestion(line[len(text) :])
 
         return None
