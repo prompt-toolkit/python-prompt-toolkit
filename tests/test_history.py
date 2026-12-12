@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from asyncio import run
 
+import pytest
+
 from prompt_toolkit.history import FileHistory, InMemoryHistory, ThreadedHistory
 
 
@@ -58,6 +60,36 @@ def test_file_history(tmpdir):
     # Create another history instance pointing to the same file.
     history2 = FileHistory(histfile)
     assert _call_history_load(history2) == ["test3", "world", "hello"]
+
+
+def test_file_history_removed_before_open(tmp_path, monkeypatch):
+    path = tmp_path / "history"
+    path.write_bytes(b"+previous\n")
+
+    def open_after_removal(filename, mode):
+        assert (filename, mode) == (path, "rb")
+        path.unlink()
+        return open(filename, mode)
+
+    monkeypatch.setattr(
+        "prompt_toolkit.history.open", open_after_removal, raising=False
+    )
+
+    assert _call_history_load(FileHistory(path)) == []
+
+
+def test_file_history_propagates_open_error(tmp_path, monkeypatch):
+    path = tmp_path / "history"
+    path.touch()
+
+    def denied_open(filename, mode):
+        assert (filename, mode) == (path, "rb")
+        raise PermissionError("history cannot be opened")
+
+    monkeypatch.setattr("prompt_toolkit.history.open", denied_open, raising=False)
+
+    with pytest.raises(PermissionError, match="history cannot be opened"):
+        _call_history_load(FileHistory(path))
 
 
 def test_threaded_file_history(tmpdir):
