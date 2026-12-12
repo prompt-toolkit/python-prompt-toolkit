@@ -45,7 +45,7 @@ class Win32PipeInput(_Win32InputBase, PipeInput):
         # Note: We use this approach instead of using a regular pipe, like
         #       returned from `os.pipe()`, because making such a regular pipe
         #       non-blocking is tricky and this works really well.
-        self._event = create_win32_event()
+        self._event = _event
 
         self._closed = False
 

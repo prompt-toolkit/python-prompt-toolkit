@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import sys
+from unittest.mock import patch
+
 import pytest
 
 from prompt_toolkit.input.vt100_parser import Vt100Parser
@@ -22,6 +25,22 @@ def processor():
 @pytest.fixture
 def stream(processor):
     return Vt100Parser(processor.feed_key)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows pipe input")
+def test_win32_pipe_closes_its_event():
+    from prompt_toolkit.input import win32_pipe
+
+    with (
+        patch.object(win32_pipe, "create_win32_event", side_effect=[1, 2]),
+        patch.object(win32_pipe, "windll") as windll,
+    ):
+        with win32_pipe.Win32PipeInput.create() as pipe:
+            event = pipe.handle
+            pipe.send_text("a")
+            windll.kernel32.SetEvent.assert_called_once_with(event)
+
+        windll.kernel32.CloseHandle.assert_called_once_with(event)
 
 
 def test_control_keys(processor, stream):
