@@ -63,11 +63,11 @@ def parse_color(text: str) -> str:
             return ANSI_COLOR_NAMES_ALIASES[col]
 
         # 6 digit hex color.
-        elif len(col) == 6:
+        elif len(col) == 6 and all(c in "0123456789abcdefABCDEF" for c in col):
             return col
 
         # 3 digit hex color.
-        elif len(col) == 3:
+        elif len(col) == 3 and all(c in "0123456789abcdefABCDEF" for c in col):
             return col[0] * 2 + col[1] * 2 + col[2] * 2
 
     # Default.
