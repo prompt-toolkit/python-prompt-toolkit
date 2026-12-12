@@ -119,6 +119,7 @@ class ThreadedHistory(History):
         # Lock for accessing/manipulating `_loaded_strings` and `_loaded`
         # together in a consistent state.
         self._lock = threading.Lock()
+        self._append_count = 0
 
         # Events created by each `load()` call. Used to wait for new history
         # entries from the loader thread.
@@ -145,6 +146,8 @@ class ThreadedHistory(History):
         event.set()
         self._string_load_events.append(event)
 
+        with self._lock:
+            appends_at_start = self._append_count
         items_yielded = 0
 
         try:
@@ -164,7 +167,10 @@ class ThreadedHistory(History):
                 # Read new items (in lock).
                 def in_executor() -> tuple[list[str], bool]:
                     with self._lock:
-                        new_items = self._loaded_strings[items_yielded:]
+                        # New commands go at the front, shifting the unread
+                        # entries. Include them only in subsequent loads.
+                        shift = self._append_count - appends_at_start
+                        new_items = self._loaded_strings[items_yielded + shift :]
                         done = self._loaded
                         event.clear()
                     return new_items, done
@@ -203,6 +209,7 @@ class ThreadedHistory(History):
     def append_string(self, string: str) -> None:
         with self._lock:
             self._loaded_strings.insert(0, string)
+            self._append_count += 1
         self.store_string(string)
 
     # All of the following are proxied to `self.history`.

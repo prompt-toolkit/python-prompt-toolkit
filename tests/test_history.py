@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from asyncio import run
+from threading import Event
 
 from prompt_toolkit.history import FileHistory, InMemoryHistory, ThreadedHistory
 
@@ -80,6 +81,34 @@ def test_threaded_file_history(tmpdir):
     # Create another history instance pointing to the same file.
     history2 = ThreadedHistory(FileHistory(histfile))
     assert _call_history_load(history2) == ["test3", "world", "hello"]
+
+
+def test_threaded_history_append_during_load():
+    resume = Event()
+
+    class SlowHistory(InMemoryHistory):
+        def load_history_strings(self):
+            for item in super().load_history_strings():
+                yield item
+                resume.wait()
+
+    history = ThreadedHistory(SlowHistory(["first", "second"]))
+
+    async def read_history():
+        reader = history.load()
+        try:
+            assert await anext(reader) == "second"
+            history.append_string("third")
+            history.append_string("fourth")
+            next_reader = history.load()
+            assert await anext(next_reader) == "fourth"
+        finally:
+            resume.set()
+
+        assert [item async for item in reader] == ["first"]
+        assert [item async for item in next_reader] == ["third", "second", "first"]
+
+    run(read_history())
 
 
 def test_threaded_in_memory_history():
