@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from asyncio import run
 
+import pytest
+
 from prompt_toolkit.history import FileHistory, InMemoryHistory, ThreadedHistory
 
 
@@ -36,6 +38,21 @@ def test_in_memory_history():
     # Passing history as a parameter.
     history2 = InMemoryHistory(["abc", "def"])
     assert _call_history_load(history2) == ["def", "abc"]
+
+
+@pytest.mark.parametrize(
+    "entry", ["last command", "first line\nsecond line", "caf\u00e9"]
+)
+def test_file_history_without_final_newline(tmp_path, entry):
+    path = tmp_path / "history"
+    history = FileHistory(path)
+    history.append_string("previous")
+    history.append_string(entry)
+    contents = path.read_bytes()
+    assert contents.endswith(b"\n")
+    path.write_bytes(contents[:-1])
+
+    assert _call_history_load(FileHistory(path)) == [entry, "previous"]
 
 
 def test_file_history(tmpdir):
