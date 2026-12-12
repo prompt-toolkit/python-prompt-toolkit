@@ -137,7 +137,9 @@ class StdoutProxy:
         and wait for the write thread to finish.
         """
         if not self.closed:
-            self._flush_queue.put(_Done())
+            with self._lock:
+                self._flush()
+                self._flush_queue.put(_Done())
             self._flush_thread.join()
             self.closed = True
 
