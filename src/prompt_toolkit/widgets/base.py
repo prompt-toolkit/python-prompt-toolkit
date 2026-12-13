@@ -76,7 +76,7 @@ from prompt_toolkit.layout.processors import (
 )
 from prompt_toolkit.lexers import DynamicLexer, Lexer
 from prompt_toolkit.mouse_events import MouseEvent, MouseEventType
-from prompt_toolkit.utils import get_cwidth
+from prompt_toolkit.utils import get_cwidth, to_str
 from prompt_toolkit.validation import DynamicValidator, Validator
 
 from .toolbars import SearchToolbar
@@ -821,9 +821,15 @@ class _DialogList(Generic[_T]):
             show_cursor=show_cursor,
         )
 
+        def get_style() -> str:
+            style = to_str(self.container_style)
+            if get_app().layout.has_focus(self.control):
+                return style + " class:focused"
+            return style
+
         self.window = Window(
             content=self.control,
-            style=self.container_style,
+            style=get_style,
             right_margins=[
                 ConditionalMargin(
                     margin=ScrollbarMargin(display_arrows=True),
