@@ -5,10 +5,15 @@ input and check the result.
 
 from __future__ import annotations
 
+import asyncio
+import sys
+from contextlib import closing
 from functools import partial
+from io import StringIO
 
 import pytest
 
+from prompt_toolkit.application import create_app_session
 from prompt_toolkit.clipboard import ClipboardData, InMemoryClipboard
 from prompt_toolkit.enums import EditingMode
 from prompt_toolkit.filters import ViInsertMode
@@ -18,6 +23,8 @@ from prompt_toolkit.input.vt100_parser import ANSI_SEQUENCES
 from prompt_toolkit.key_binding.bindings.named_commands import prefix_meta
 from prompt_toolkit.key_binding.key_bindings import KeyBindings
 from prompt_toolkit.output import DummyOutput
+from prompt_toolkit.output.plain_text import PlainTextOutput
+from prompt_toolkit.patch_stdout import StdoutProxy, patch_stdout
 from prompt_toolkit.shortcuts import PromptSession
 
 
@@ -925,6 +932,49 @@ def test_vi_macros():
     )
 
     assert result.text == "helloworld"
+
+
+def test_patch_stdout_during_prompt_shutdown():
+    """A cancelled task can still print after the prompt has stopped."""
+    stream = StringIO()
+    with create_pipe_input() as inp, create_app_session(output=PlainTextOutput(stream)):
+        session = PromptSession(input=inp, output=DummyOutput())
+
+        async def worker():
+            try:
+                session.app.exit(result="done")
+                await asyncio.Event().wait()
+            finally:
+                with patch_stdout():
+                    sys.stdout.write("worker stopped\n")
+                stream.write("proxy closed\n")
+
+        session.prompt(pre_run=lambda: session.app.create_background_task(worker()))
+
+    assert stream.getvalue() == "worker stopped\nproxy closed\n"
+
+
+@pytest.mark.parametrize(
+    "last, closed", [("", False), ("stopping\n", False), ("stopping\n", True)]
+)
+def test_patch_stdout_flushes_scheduled_writes_before_close(last, closed):
+    stream = StringIO()
+
+    with closing(asyncio.new_event_loop()) as loop:
+        if closed:
+            loop.close()
+        with create_app_session(output=PlainTextOutput(stream)), StdoutProxy() as proxy:
+            # The writer picked up the prompt's loop just before it stopped.
+            proxy._write_and_flush(loop, "active\n")
+            proxy.write(last)
+
+        assert stream.getvalue() == "active\n" + last
+
+        # A late callback must not print the same text twice.
+        if not closed:
+            loop.run_until_complete(asyncio.sleep(0))
+
+    assert stream.getvalue() == "active\n" + last
 
 
 def test_accept_default():
