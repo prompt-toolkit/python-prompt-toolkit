@@ -25,7 +25,8 @@ import queue
 import sys
 import threading
 import time
-from collections.abc import Generator
+from collections import deque
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from typing import TextIO, cast
 
@@ -106,6 +107,8 @@ class StdoutProxy:
 
         self._lock = threading.RLock()
         self._buffer: list[str] = []
+        self._flush_lock = threading.RLock()
+        self._pending_writes: deque[Callable[[], None]] = deque()
 
         # Keep track of the curret app session.
         self.app_session = get_app_session()
@@ -140,6 +143,10 @@ class StdoutProxy:
             self._flush_queue.put(_Done())
             self._flush_thread.join()
             self.closed = True
+            if self._get_app_loop() is None:
+                # The event loop may have stopped before running its callbacks.
+                with self._flush_lock:
+                    self._flush_pending()
 
     def _start_write_thread(self) -> threading.Thread:
         thread = threading.Thread(
@@ -187,6 +194,20 @@ class StdoutProxy:
             if app_loop is not None:
                 time.sleep(self.sleep_between_writes)
 
+    def _flush_pending(self) -> None:
+        # A prompt can stop between writes. Drain in order whether we're on
+        # the event loop or the writer thread. Never block the writer on an
+        # output callback: that callback might itself call close() and join it.
+        while True:
+            with self._lock:
+                if not self._pending_writes or not self._flush_lock.acquire(False):
+                    return
+                write = self._pending_writes.popleft()
+            try:
+                write()
+            finally:
+                self._flush_lock.release()
+
     def _get_app_loop(self) -> asyncio.AbstractEventLoop | None:
         """
         Return the event loop for the application currently running in our
@@ -194,7 +215,9 @@ class StdoutProxy:
         """
         app = self.app_session.app
 
-        if app is None:
+        # During background task cancellation the renderer has stopped, but
+        # app.loop is still set. A scheduled write can outlive the proxy.
+        if app is None or not app.is_running:
             return None
 
         return app.loop
@@ -223,17 +246,28 @@ class StdoutProxy:
             self._output.flush()
 
         def write_and_flush_in_loop() -> None:
-            # If an application is running, use `run_in_terminal`, otherwise
-            # call it directly.
-            run_in_terminal(write_and_flush, in_executor=False)
+            with self._lock:
+                if write_and_flush not in self._pending_writes:
+                    return
+
+            run_in_terminal(self._flush_pending, in_executor=False)
+
+        with self._lock:
+            self._pending_writes.append(write_and_flush)
 
         if loop is None:
             # No loop, write immediately.
-            write_and_flush()
+            self._flush_pending()
         else:
             # Make sure `write_and_flush` is executed *in* the event loop, not
             # in another thread.
-            loop.call_soon_threadsafe(write_and_flush_in_loop)
+            try:
+                loop.call_soon_threadsafe(write_and_flush_in_loop)
+            except RuntimeError:
+                # The prompt can close its loop after _get_app_loop returns.
+                if not loop.is_closed():
+                    raise
+                self._flush_pending()
 
     def _write(self, data: str) -> None:
         """
