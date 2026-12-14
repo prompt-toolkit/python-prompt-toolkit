@@ -143,10 +143,8 @@ class FuzzyCompleter(Completer):
             m = fuzzy_match
             word = m.completion.text
 
-            if m.match_length == 0:
-                # No highlighting when we have zero length matches (no input text).
-                # In this case, use the original display text (which can include
-                # additional styling or characters).
+            # Match positions refer to the insertion text, not a custom label.
+            if m.match_length == 0 or m.completion.display_text != word:
                 return m.completion.display
 
             result: StyleAndTextTuples = []
