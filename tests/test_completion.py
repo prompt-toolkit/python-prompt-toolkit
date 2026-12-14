@@ -8,6 +8,7 @@ from contextlib import contextmanager
 
 from prompt_toolkit.completion import (
     CompleteEvent,
+    FuzzyCompleter,
     FuzzyWordCompleter,
     NestedCompleter,
     PathCompleter,
@@ -398,6 +399,16 @@ def test_fuzzy_completer():
     # Multiple words. (Check last only.)
     completions = completer.get_completions(Document("test txt"), CompleteEvent())
     assert [c.text for c in completions] == ["users.txt", "accounts.txt"]
+
+
+def test_fuzzy_completer_preserves_custom_display():
+    display = [("bold", "456")]
+    completer = FuzzyCompleter(WordCompleter(["123"], display_dict={"123": display}))
+
+    (completion,) = completer.get_completions(Document("13"), CompleteEvent())
+    assert completion.text == "123"
+    assert completion.start_position == -2
+    assert completion.display == display
 
 
 def test_nested_completer():
