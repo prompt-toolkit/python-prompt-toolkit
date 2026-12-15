@@ -955,6 +955,8 @@ class PromptSession(Generic[_T]):
         :param in_thread: Run the prompt in a background thread; block the
             current thread. This avoids interference with an event loop in the
             current thread. Like `Application.run(in_thread=True)`.
+        :param inputhook: Optional input hook, called while waiting for
+            input. See :ref:`input_hooks`.
 
         This method will raise ``KeyboardInterrupt`` when control-c has been
         pressed (for abort) and ``EOFError`` when control-d has been pressed

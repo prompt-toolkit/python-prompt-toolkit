@@ -19,14 +19,17 @@ As a consequence, we will "trampoline" back and forth between two event loops.
     implementation works (contributions are welcome to make that work).
 
 
+Pass the input hook to the prompt (or to ``Application.run()`` for a
+full-screen application) instead of installing an event loop yourself:
+
 .. code:: python
 
-    from prompt_toolkit.eventloop.inputhook import set_eventloop_with_inputhook
+    from prompt_toolkit import PromptSession
 
     def inputhook(inputhook_context):
         # At this point, we run the other loop. This loop is supposed to run
-        # until either `inputhook_context.fileno` becomes ready for reading or
-        # `inputhook_context.input_is_ready()` returns True.
+        # until either `inputhook_context.fileno()` becomes ready for reading
+        # or `inputhook_context.input_is_ready()` returns True.
 
         # A good way is to register this file descriptor in this other event
         # loop with a callback that stops this loop when this FD becomes ready.
@@ -35,7 +38,5 @@ As a consequence, we will "trampoline" back and forth between two event loops.
         while True:
             ...
 
-    set_eventloop_with_inputhook(inputhook)
-
-    # Any asyncio code at this point will now use this new loop, with input
-    # hook installed.
+    session = PromptSession()
+    text = session.prompt(">>> ", inputhook=inputhook)
