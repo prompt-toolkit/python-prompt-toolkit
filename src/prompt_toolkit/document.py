@@ -1128,8 +1128,12 @@ class Document:
         )
 
         if line_index:
-            add = 0 if before else 1
-            return min(0, self.get_cursor_up_position(count=-line_index) + add)
+            if before:
+                return self.get_cursor_up_position(count=-line_index)
+
+            # Start on the line after the separator, regardless of its width.
+            row = self.cursor_position_row + line_index + 1
+            return self.translate_row_col_to_index(row, 0) - self.cursor_position
         else:
             return -self.cursor_position
 
@@ -1144,8 +1148,12 @@ class Document:
         line_index = self.find_next_matching_line(match_func=match_func, count=count)
 
         if line_index:
-            add = 0 if after else 1
-            return max(0, self.get_cursor_down_position(count=line_index) - add)
+            if after:
+                return self.get_cursor_down_position(count=line_index)
+
+            # Stop at the newline before the separator, not inside its whitespace.
+            row = self.cursor_position_row + line_index
+            return self.translate_row_col_to_index(row, 0) - self.cursor_position - 1
         else:
             return len(self.text_after_cursor)
 
