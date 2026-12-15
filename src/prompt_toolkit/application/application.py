@@ -926,6 +926,8 @@ class Application(Generic[_AppResult]):
             for instance in ptpython.
         :param handle_sigint: Handle SIGINT signal. Call the key binding for
             `Keys.SIGINT`. (This only works in the main thread.)
+        :param inputhook: Optional input hook, called while the application
+            waits for input. See :ref:`input_hooks`.
         """
         if in_thread:
             result: _AppResult
