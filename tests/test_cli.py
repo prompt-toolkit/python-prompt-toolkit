@@ -647,6 +647,20 @@ def test_vi_text_objects():
     assert result.text == "beforeafter"
 
 
+@pytest.mark.parametrize("motion", ["0", "$"])
+def test_vi_delete_paragraph_with_whitespace_separators(motion):
+    clipboard = InMemoryClipboard()
+    result, _ = _feed_cli_with_input(
+        f"\x1b[200~before\n    \nhello\n \t \nafter\x1b[201~\x1bkk{motion}dap\r",
+        editing_mode=EditingMode.VI,
+        multiline=True,
+        clipboard=clipboard,
+    )
+
+    assert clipboard.get_data().text == "hello"
+    assert result.text == "before\n    \n\n \t \nafter"
+
+
 def test_vi_digraphs():
     feed = partial(_feed_cli_with_input, editing_mode=EditingMode.VI)
 

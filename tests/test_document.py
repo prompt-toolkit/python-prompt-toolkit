@@ -71,6 +71,16 @@ def test_is_cursor_at_the_end(document):
     assert not Document("hello", 4).is_cursor_at_the_end
 
 
+def test_paragraph_boundaries_with_whitespace_separators():
+    text = "one\n   \ntwo\n\t\nthree\n \t \nfour"
+    cursor = text.index("two") + 1
+    document = Document(text, cursor)
+    start = cursor + document.start_of_paragraph()
+    end = cursor + document.end_of_paragraph(count=2)
+
+    assert text[start:end] == "two\n\t\nthree"
+
+
 def test_get_word_before_cursor_with_whitespace_and_pattern():
     text = "foobar "
     document = Document(text=text, cursor_position=len(text))
