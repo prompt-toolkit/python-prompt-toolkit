@@ -101,3 +101,13 @@ def test_threaded_in_memory_history():
     # Passing history as a parameter.
     history2 = ThreadedHistory(InMemoryHistory(["abc", "def"]))
     assert _call_history_load(history2) == ["def", "abc"]
+
+
+def test_file_history_creates_missing_directory(tmpdir):
+    histfile = tmpdir.join("missing", "history")
+
+    history = FileHistory(histfile)
+    assert not histfile.dirpath().exists()
+
+    history.store_string("hello")
+    assert _call_history_load(history) == ["hello"]

@@ -296,6 +296,10 @@ class FileHistory(History):
         return reversed(strings)
 
     def store_string(self, string: str) -> None:
+        directory = os.path.dirname(self.filename)
+        if directory:
+            os.makedirs(directory, exist_ok=True)
+
         # Save to file.
         with open(self.filename, "ab") as f:
 
