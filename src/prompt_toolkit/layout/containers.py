@@ -978,6 +978,14 @@ class FloatContainer(Container):
             )
 
             if not fl.hide_when_covering_content or self._area_is_empty(screen, wp):
+                # Mouse events in the area covered by the float, including its
+                # margins, should not reach the content below it.
+                mouse_handlers.clear_mouse_handler_for_range(
+                    x_min=wp.xpos,
+                    x_max=wp.xpos + wp.width,
+                    y_min=wp.ypos,
+                    y_max=wp.ypos + wp.height,
+                )
                 fl.content.write_to_screen(
                     screen,
                     mouse_handlers,
