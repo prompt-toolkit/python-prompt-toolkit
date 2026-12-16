@@ -38,6 +38,23 @@ class MouseHandlers:
         self.mouse_handlers: defaultdict[int, defaultdict[int, MouseHandler]] = (
             defaultdict(lambda: defaultdict(lambda: dummy_callback))
         )
+        self._dummy_callback = dummy_callback
+
+    def clear_mouse_handler_for_range(
+        self,
+        x_min: int,
+        x_max: int,
+        y_min: int,
+        y_max: int,
+    ) -> None:
+        """
+        Clear mouse handlers for a region.
+        """
+        for y in range(y_min, y_max):
+            row = self.mouse_handlers[y]
+
+            for x in range(x_min, x_max):
+                row[x] = self._dummy_callback
 
     def set_mouse_handler_for_range(
         self,
