@@ -79,3 +79,22 @@ def test_get_word_before_cursor_with_whitespace_and_pattern():
 
     _FIND_WORD_RE = re.compile(r"([a-zA-Z0-9_]+|[^a-zA-Z0-9_\s]+)")
     assert document.get_word_before_cursor(pattern=_FIND_WORD_RE) == ""
+
+
+@pytest.mark.parametrize(
+    ("count", "word", "expected"),
+    [
+        (0, False, None),
+        (0, True, None),
+        (-1, False, 1),
+        (-1, True, 1),
+        (-2, False, None),
+        (1, False, -2),
+        (1, True, -4),
+        (2, False, -3),
+        (2, True, None),
+    ],
+)
+def test_find_previous_word_beginning(count, word, expected):
+    document = Document("a,bc def", cursor_position=4)
+    assert document.find_previous_word_beginning(count=count, WORD=word) == expected
