@@ -616,16 +616,7 @@ class Document:
         if count < 0:
             return self.find_next_word_beginning(count=-count, WORD=WORD)
 
-        regex = _FIND_BIG_WORD_RE if WORD else _FIND_WORD_RE
-        iterator = regex.finditer(self.text_before_cursor[::-1])
-
-        try:
-            for i, match in enumerate(iterator):
-                if i + 1 == count:
-                    return -match.end(1)
-        except StopIteration:
-            pass
-        return None
+        return self.find_start_of_previous_word(count=count, WORD=WORD)
 
     def find_previous_word_ending(
         self, count: int = 1, WORD: bool = False
