@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import pytest
 
-from prompt_toolkit.input.vt100_parser import Vt100Parser
+from prompt_toolkit.input.vt100_parser import (
+    _IS_PREFIX_OF_LONGER_MATCH_CACHE,
+    Vt100Parser,
+)
 from prompt_toolkit.keys import Keys
 
 
@@ -139,3 +142,27 @@ def test_cpr_response_2(processor, stream):
     assert len(processor.keys) == 2
     assert processor.keys[0].key == Keys.CPRResponse
     assert processor.keys[1].key == Keys.ControlJ
+
+
+def test_long_parameter_run(processor, stream):
+    # A long run of digits and semicolons can't be a CPR response or mouse
+    # event, so it should be handled as individual key presses instead of being
+    # buffered as a possible match for as long as it keeps arriving.
+    data = "\x1b[" + "1;" * 2000
+
+    stream.feed(data)
+
+    assert len(processor.keys) == len(data)
+    assert "".join(key.data for key in processor.keys) == data
+
+
+def test_prefix_cache_size(processor, stream):
+    # The keys of this cache come from the input stream, so its size has to stay
+    # bounded.
+    for i in range(10000):
+        stream.feed(f"\x1b[{i};{i}Z")
+
+    assert (
+        len(_IS_PREFIX_OF_LONGER_MATCH_CACHE)
+        <= type(_IS_PREFIX_OF_LONGER_MATCH_CACHE).MAX_SIZE
+    )

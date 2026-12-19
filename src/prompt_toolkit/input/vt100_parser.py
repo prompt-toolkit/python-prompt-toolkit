@@ -19,18 +19,23 @@ __all__ = [
 # Regex matching any CPR response
 # (Note that we use '\Z' instead of '$', because '$' could include a trailing
 # newline.)
-_cpr_response_re = re.compile("^" + re.escape("\x1b[") + r"\d+;\d+R\Z")
+# (The number of digits and semicolons is bounded here and below. A longer run
+# can't be part of either sequence, and leaving it unbounded means the parser
+# keeps buffering such a run as a possible match for as long as it arrives.)
+_cpr_response_re = re.compile("^" + re.escape("\x1b[") + r"\d{1,10};\d{1,10}R\Z")
 
 # Mouse events:
 # Typical: "Esc[MaB*"  Urxvt: "Esc[96;14;13M" and for Xterm SGR: "Esc[<64;85;12M"
-_mouse_event_re = re.compile("^" + re.escape("\x1b[") + r"(<?[\d;]+[mM]|M...)\Z")
+_mouse_event_re = re.compile("^" + re.escape("\x1b[") + r"(<?[\d;]{1,30}[mM]|M...)\Z")
 
 # Regex matching any valid prefix of a CPR response.
 # (Note that it doesn't contain the last character, the 'R'. The prefix has to
 # be shorter.)
-_cpr_response_prefix_re = re.compile("^" + re.escape("\x1b[") + r"[\d;]*\Z")
+_cpr_response_prefix_re = re.compile("^" + re.escape("\x1b[") + r"[\d;]{0,30}\Z")
 
-_mouse_event_prefix_re = re.compile("^" + re.escape("\x1b[") + r"(<?[\d;]*|M.{0,2})\Z")
+_mouse_event_prefix_re = re.compile(
+    "^" + re.escape("\x1b[") + r"(<?[\d;]{0,30}|M.{0,2})\Z"
+)
 
 
 class _Flush:
@@ -44,6 +49,12 @@ class _IsPrefixOfLongerMatchCache(dict[str, bool]):
     Dictionary that maps input sequences to a boolean indicating whether there is
     any key that start with this characters.
     """
+
+    # Maximum number of entries. The keys come from the input stream, so the
+    # cache needs an upper bound. (The keys in `ANSI_SEQUENCES` have 358
+    # distinct prefixes between them, so this holds the useful entries many
+    # times over.)
+    MAX_SIZE = 4096
 
     def __missing__(self, prefix: str) -> bool:
         # (hard coded) If this could be a prefix of a CPR response, return
@@ -59,6 +70,10 @@ class _IsPrefixOfLongerMatchCache(dict[str, bool]):
                 for k, v in ANSI_SEQUENCES.items()
                 if k.startswith(prefix) and k != prefix
             )
+
+        # Discard the oldest entry when the size is exceeded.
+        if len(self) >= self.MAX_SIZE:
+            del self[next(iter(self))]
 
         self[prefix] = result
         return result
