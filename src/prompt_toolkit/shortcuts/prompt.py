@@ -653,6 +653,7 @@ class PromptSession(Generic[_T]):
                         Window(
                             FormattedTextControl(get_prompt_text_1),
                             dont_extend_height=True,
+                            wrap_lines=dyncond("wrap_lines"),
                         ),
                         Condition(has_before_fragments),
                     ),

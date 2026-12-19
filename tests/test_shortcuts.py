@@ -1,6 +1,11 @@
 from __future__ import annotations
 
-from prompt_toolkit.shortcuts import print_container
+import pytest
+
+from prompt_toolkit.data_structures import Size
+from prompt_toolkit.input import create_pipe_input
+from prompt_toolkit.output import DummyOutput
+from prompt_toolkit.shortcuts import PromptSession, print_container
 from prompt_toolkit.shortcuts.prompt import _split_multiline_prompt
 from prompt_toolkit.widgets import Frame, TextArea
 
@@ -53,6 +58,41 @@ def test_split_multiline_prompt():
     assert has_before_tokens() is True
     assert before() == [("class:testclass", "\n")]
     assert first_input_line() == [("class:testclass", "a"), ("class:testclass", "b")]
+
+
+@pytest.mark.parametrize(
+    ("wrap_lines", "expected"),
+    [
+        (True, ["abcde", "fghij", "k", "> xy"]),
+        (False, ["abcde", "> xy"]),
+    ],
+)
+def test_multiline_prompt_wraps_text_before_input(wrap_lines, expected):
+    class NarrowOutput(DummyOutput):
+        def get_size(self) -> Size:
+            return Size(rows=12, columns=5)
+
+    frames = []
+
+    def capture_frame(app):
+        screen = app.renderer.last_rendered_screen
+        if screen is not None:
+            frames.append(
+                [
+                    "".join(screen.data_buffer[y][x].char for x in range(5)).rstrip()
+                    for y in range(screen.height)
+                ]
+            )
+
+    with create_pipe_input() as inp:
+        session = PromptSession(
+            "abcdefghijk\n> ", input=inp, output=NarrowOutput(), wrap_lines=wrap_lines
+        )
+        session.app.after_render += capture_frame
+        inp.send_text("\r")
+        assert session.prompt(default="xy") == "xy"
+
+    assert [row for row in frames[0] if row] == expected
 
 
 def test_print_container(tmpdir):
