@@ -66,3 +66,45 @@ def test_print_container(tmpdir):
         text = fd.read()
         assert "Hello world" in text
         assert "Title" in text
+
+
+def test_prompt_frame_does_not_extend_to_bottom():
+    # With `show_frame`, the frame should only be as high as its content, not
+    # extend to the bottom of the terminal. (The renderer reports 24 available
+    # rows below the cursor through the CPR response.)
+    from io import StringIO
+
+    from prompt_toolkit.data_structures import Size
+    from prompt_toolkit.input import create_pipe_input
+    from prompt_toolkit.output.vt100 import Vt100_Output
+    from prompt_toolkit.shortcuts import PromptSession
+
+    stdout = StringIO()
+    output = Vt100_Output(
+        stdout, lambda: Size(rows=24, columns=80), term="xterm", enable_cpr=True
+    )
+
+    with create_pipe_input() as inp:
+        session = PromptSession("> ", show_frame=True, input=inp, output=output)
+
+        def type_when_rendered():
+            # Type once the interface has been rendered with the height
+            # reported through CPR.
+            renderer = session.app.renderer
+            screen = renderer.last_rendered_screen
+            if renderer.height_is_known and screen is not None and screen.height == 24:
+                inp.send_text("hello\r")
+            else:
+                session.app.loop.call_later(0.01, type_when_rendered)
+
+        def pre_run():
+            # Answer the CPR request: the cursor is in the first row.
+            inp.send_text("\x1b[1;1R")
+            type_when_rendered()
+
+        result = session.prompt(pre_run=pre_run)
+
+    assert result == "hello"
+    # One line of input gives one row with the two vertical borders, drawn
+    # while editing and again when done. An extended frame would draw 22 rows.
+    assert stdout.getvalue().count("\u2502") <= 4
