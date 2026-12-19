@@ -74,7 +74,7 @@ class FuzzyCompleter(Completer):
             return self.pattern
         if self.WORD:
             return r"[^\s]+"
-        return "^[a-zA-Z0-9_]*"
+        return r"^\w*"
 
     def _get_fuzzy_completions(
         self, document: Document, complete_event: CompleteEvent

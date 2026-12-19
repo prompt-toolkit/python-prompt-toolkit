@@ -346,6 +346,16 @@ def test_word_completer_pattern():
     assert [c.text for c in completions] == []
 
 
+def test_fuzzy_completer_unicode_words():
+    completer = FuzzyWordCompleter(["北京大学", "北京站", "été"])
+
+    completions = completer.get_completions(Document("open 北大"), CompleteEvent())
+    assert [(c.text, c.start_position) for c in completions] == [("北京大学", -2)]
+
+    completions = completer.get_completions(Document("éé"), CompleteEvent())
+    assert [(c.text, c.start_position) for c in completions] == [("été", -2)]
+
+
 def test_fuzzy_completer():
     collection = [
         "migrations.py",
