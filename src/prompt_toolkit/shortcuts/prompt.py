@@ -586,6 +586,11 @@ class PromptSession(Generic[_T]):
         ]
 
         # Create bottom toolbars.
+        show_bottom_toolbar = (
+            Condition(lambda: self.bottom_toolbar is not None)
+            & ~is_done
+            & renderer_height_is_known
+        )
         bottom_toolbar = ConditionalContainer(
             Window(
                 FormattedTextControl(
@@ -595,9 +600,7 @@ class PromptSession(Generic[_T]):
                 dont_extend_height=True,
                 height=Dimension(min=1),
             ),
-            filter=Condition(lambda: self.bottom_toolbar is not None)
-            & ~is_done
-            & renderer_height_is_known,
+            filter=show_bottom_toolbar,
         )
 
         search_toolbar = SearchToolbar(
@@ -637,6 +640,9 @@ class PromptSession(Generic[_T]):
                 self._get_line_prefix, get_prompt_text_2=get_prompt_text_2
             ),
             wrap_lines=dyncond("wrap_lines"),
+            # Inside a frame, don't take up the remaining space below the
+            # prompt, otherwise the frame extends to the bottom of the screen.
+            dont_extend_height=dyncond("show_frame"),
         )
 
         @Condition
@@ -730,6 +736,12 @@ class PromptSession(Generic[_T]):
                     dyncond("multiline") & has_arg,
                 ),
                 ConditionalContainer(search_toolbar, dyncond("multiline") & ~is_done),
+                # The frame doesn't extend, so fill the space between the
+                # frame and the bottom toolbar, to keep the toolbar at the
+                # bottom of the screen.
+                ConditionalContainer(
+                    Window(), filter=dyncond("show_frame") & show_bottom_toolbar
+                ),
                 bottom_toolbar,
             ]
         )
