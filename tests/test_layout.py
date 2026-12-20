@@ -2,9 +2,13 @@ from __future__ import annotations
 
 import pytest
 
+from prompt_toolkit.data_structures import Point
 from prompt_toolkit.layout import InvalidLayoutError, Layout
 from prompt_toolkit.layout.containers import HSplit, VSplit, Window
-from prompt_toolkit.layout.controls import BufferControl
+from prompt_toolkit.layout.controls import BufferControl, UIContent, UIControl
+from prompt_toolkit.layout.mouse_handlers import MouseHandlers
+from prompt_toolkit.layout.screen import Screen, WritePosition
+from prompt_toolkit.layout.utils import explode_text_fragments
 
 
 def test_layout_class():
@@ -51,3 +55,37 @@ def test_layout_class():
 def test_create_invalid_layout():
     with pytest.raises(InvalidLayoutError):
         Layout(HSplit([]))
+
+
+def test_horizontal_scroll_preserves_cached_fragments():
+    lines = [
+        explode_text_fragments([("", "a界bc")]),
+        [("bold", "1234"), ("", "5")],
+        [("", "x")],
+    ]
+
+    class CachedLines(UIControl):
+        def create_content(self, width, height):
+            return UIContent(
+                get_line=lines.__getitem__,
+                line_count=len(lines),
+                cursor_position=Point(x=3, y=0),
+            )
+
+    window = Window(CachedLines())
+    for _ in range(2):
+        screen = Screen()
+        window.write_to_screen(
+            screen, MouseHandlers(), WritePosition(0, 0, 3, 3), "", False, None
+        )
+
+        # Scrolling two columns cuts through the wide character on the first
+        # line, splits a styled fragment on the second and hides the third.
+        rows = screen.data_buffer
+        assert ["".join(rows[y][x].char for x in range(3)) for y in range(3)] == [
+            " bc",
+            "345",
+            "   ",
+        ]
+        assert "bold" in rows[1][0].style
+        assert window.render_info.cursor_position == Point(x=2, y=0)
