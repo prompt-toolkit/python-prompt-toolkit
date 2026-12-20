@@ -50,7 +50,6 @@ from .dimension import (
 from .margins import Margin
 from .mouse_handlers import MouseHandlers
 from .screen import _CHAR_CACHE, Screen, WritePosition
-from .utils import explode_text_fragments
 
 if TYPE_CHECKING:
     from typing import Protocol, TypeGuard
@@ -1921,6 +1920,25 @@ class Window(Container):
         # position.
         screen.visible_windows_to_write_positions[self] = write_position
 
+    @staticmethod
+    def _scroll_line(
+        line: StyleAndTextTuples, columns: int
+    ) -> tuple[StyleAndTextTuples, int, int]:
+        """Return the suffix to draw, the number of characters skipped and left padding."""
+        skipped = 0
+        for i, (style, text, *_) in enumerate(line):
+            for j, c in enumerate(text, 1):
+                columns -= get_cwidth(c)
+                if columns <= 0:
+                    rest = line[i + 1 :]
+                    if j < len(text):
+                        rest.insert(0, (style, text[j:]))
+
+                    # Leave a blank cell if the cut splits a wide character.
+                    return rest, skipped + j, -columns
+            skipped += len(text)
+        return [], skipped, 0
+
     def _copy_body(
         self,
         ui_content: UIContent,
@@ -1983,15 +2001,8 @@ class Window(Container):
             # Scroll horizontally.
             skipped = 0  # Characters skipped because of horizontal scrolling.
             if horizontal_scroll and is_input:
-                h_scroll = horizontal_scroll
-                line = explode_text_fragments(line)
-                while h_scroll > 0 and line:
-                    h_scroll -= get_cwidth(line[0][1])
-                    skipped += 1
-                    del line[:1]  # Remove first character.
-
-                x -= h_scroll  # When scrolling over double width character,
-                # this can end up being negative.
+                line, skipped, padding = self._scroll_line(line, horizontal_scroll)
+                x += padding
 
             # Align this line. (Note that this doesn't work well when we use
             # get_line_prefix and that function returns variable width prefixes.)
