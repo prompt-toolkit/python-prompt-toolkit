@@ -6,6 +6,8 @@ import shutil
 import tempfile
 from contextlib import contextmanager
 
+import pytest
+
 from prompt_toolkit.completion import (
     CompleteEvent,
     FuzzyWordCompleter,
@@ -398,6 +400,29 @@ def test_fuzzy_completer():
     # Multiple words. (Check last only.)
     completions = completer.get_completions(Document("test txt"), CompleteEvent())
     assert [c.text for c in completions] == ["users.txt", "accounts.txt"]
+
+
+@pytest.mark.parametrize(
+    ("query", "word", "word_mode", "expected"),
+    [
+        ("it", "İstanbul", False, "İt"),
+        ("st", "ſtart", False, "ſt"),
+        ("it", "Istanbul", False, "It"),
+        ("abc", "aXbYc", False, "abc"),
+        ("", "Istanbul", False, ""),
+        ("a.", "abc.txt", True, "a."),
+    ],
+)
+def test_fuzzy_completion_highlighting(query, word, word_mode, expected):
+    completer = FuzzyWordCompleter([word], WORD=word_mode)
+    (completion,) = completer.get_completions(Document(query), CompleteEvent())
+    assert completion.display_text == word
+    highlighted = "".join(
+        text
+        for style, text in completion.display
+        if style == "class:fuzzymatch.inside.character"
+    )
+    assert highlighted == expected
 
 
 def test_nested_completer():

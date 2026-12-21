@@ -159,7 +159,9 @@ class FuzzyCompleter(Completer):
 
             for c in word[m.start_pos : m.start_pos + m.match_length]:
                 classname = "class:fuzzymatch.inside"
-                if characters and c.lower() == characters[0].lower():
+                if characters and re.fullmatch(
+                    re.escape(characters[0]), c, re.IGNORECASE
+                ):
                     classname += ".character"
                     del characters[0]
 
