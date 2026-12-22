@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
+from typing import TYPE_CHECKING
 
 from prompt_toolkit.application.current import get_app
+from prompt_toolkit.data_structures import Point
 from prompt_toolkit.filters import Condition
 from prompt_toolkit.formatted_text.base import OneStyleAndTextTuple, StyleAndTextTuples
 from prompt_toolkit.key_binding.key_bindings import KeyBindings, KeyBindingsBase
@@ -23,6 +25,10 @@ from prompt_toolkit.utils import get_cwidth
 from prompt_toolkit.widgets import Shadow
 
 from .base import Border
+
+if TYPE_CHECKING:
+    from prompt_toolkit.layout.mouse_handlers import MouseHandlers
+    from prompt_toolkit.layout.screen import Screen, WritePosition
 
 __all__ = [
     "MenuContainer",
@@ -183,11 +189,12 @@ class MenuContainer:
                         content=Shadow(body=submenu), filter=has_focus
                     ),
                 ),
+                # Keep the parent row visible if a nested popup has to slide
+                # left to fit a narrow terminal.
                 Float(
                     attach_to_window=submenu,
                     xcursor=True,
                     ycursor=True,
-                    allow_cover_cursor=True,
                     content=ConditionalContainer(
                         content=Shadow(body=submenu2),
                         filter=has_focus
@@ -198,7 +205,6 @@ class MenuContainer:
                     attach_to_window=submenu2,
                     xcursor=True,
                     ycursor=True,
-                    allow_cover_cursor=True,
                     content=ConditionalContainer(
                         content=Shadow(body=submenu3),
                         filter=has_focus
@@ -252,7 +258,7 @@ class MenuContainer:
 
             yield ("class:menu-bar", " ", mouse_handler)
             if i == self.selected_menu[0] and focused:
-                yield ("[SetMenuPosition]", "", mouse_handler)
+                yield ("[SetMenuPosition][SetCursorPosition]", "", mouse_handler)
                 style = "class:menu-bar.selected-item"
             else:
                 style = "class:menu-bar"
@@ -302,12 +308,15 @@ class MenuContainer:
                                     ] + [i]
 
                         if i == selected_item:
-                            yield ("[SetCursorPosition]", "")
                             style = "class:menu-bar.selected-item"
                         else:
                             style = ""
 
                         yield ("class:menu", Border.VERTICAL)
+                        if item.text != "-":
+                            yield (style, " ", mouse_handler)
+                        if i == selected_item:
+                            yield ("[SetCursorPosition]", "")
                         if item.text == "-":
                             yield (
                                 style + "class:menu-border",
@@ -317,7 +326,7 @@ class MenuContainer:
                         else:
                             yield (
                                 style,
-                                f" {item.text}".ljust(menu.width + 3),
+                                item.text.ljust(menu.width + 2),
                                 mouse_handler,
                             )
 
@@ -340,7 +349,11 @@ class MenuContainer:
                     result.append(("class:menu", Border.BOTTOM_RIGHT))
             return result
 
-        return Window(FormattedTextControl(get_text_fragments), style="class:menu")
+        return _SubmenuWindow(
+            FormattedTextControl(get_text_fragments),
+            self.window,
+            lambda: len(self.selected_menu) == level + 2,
+        )
 
     @property
     def floats(self) -> list[Float] | None:
@@ -348,6 +361,43 @@ class MenuContainer:
 
     def __pt_container__(self) -> Container:
         return self.container
+
+
+class _SubmenuWindow(Window):
+    """Paint a submenu without taking keyboard focus away from the menu bar."""
+
+    def __init__(
+        self,
+        content: FormattedTextControl,
+        menu_bar: Window,
+        is_selected: Callable[[], bool],
+    ) -> None:
+        super().__init__(content, style="class:menu")
+        self.menu_bar = menu_bar
+        self.is_selected = is_selected
+
+    def _write_to_screen_at_index(
+        self,
+        screen: Screen,
+        mouse_handlers: MouseHandlers,
+        write_position: WritePosition,
+        parent_style: str,
+        erase_bg: bool,
+    ) -> None:
+        super()._write_to_screen_at_index(
+            screen, mouse_handlers, write_position, parent_style, erase_bg
+        )
+        # The terminal follows the focused window's cursor. Only the deepest
+        # selected submenu should move it; keep the float anchors independent.
+        if self.is_selected() and self in screen.visible_windows_to_write_positions:
+            assert self.render_info is not None
+            cursor = self.render_info.cursor_position
+            screen.set_cursor_position(
+                self.menu_bar,
+                Point(
+                    x=write_position.xpos + cursor.x, y=write_position.ypos + cursor.y
+                ),
+            )
 
 
 class MenuItem:
