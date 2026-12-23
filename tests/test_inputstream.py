@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from prompt_toolkit.input.ansi_escape_sequences import ANSI_SEQUENCES
 from prompt_toolkit.input.vt100_parser import Vt100Parser
 from prompt_toolkit.keys import Keys
 
@@ -34,6 +35,16 @@ def test_control_keys(processor, stream):
     assert processor.keys[0].data == "\x01"
     assert processor.keys[1].data == "\x02"
     assert processor.keys[2].data == "\x10"
+
+
+def test_character_sequence(processor, stream, monkeypatch):
+    sequence = "\x1b[27;2;78~"
+    monkeypatch.setitem(ANSI_SEQUENCES, sequence, "N")
+
+    stream.feed("a" + sequence + "b")
+
+    assert [press.key for press in processor.keys] == ["a", "N", "b"]
+    assert [press.data for press in processor.keys] == ["a", "N", "b"]
 
 
 def test_arrows(processor, stream):
