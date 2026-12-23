@@ -94,6 +94,19 @@ The most simple example of the library would look like this:
         answer = prompt('Give me some input: ')
         print('You said: %s' % answer)
 
+Pass a ``WordCompleter`` to ``prompt`` to show a completion menu as you type.
+Try typing ``bl`` to see ``blue`` and ``black``. Press Tab to cycle through
+the matches and Enter to accept your choice.
+
+.. code:: python
+
+    from prompt_toolkit import prompt
+    from prompt_toolkit.completion import WordCompleter
+
+    colors = WordCompleter(["blue", "black", "green"])
+    answer = prompt("Color: ", completer=colors)
+    print(answer)
+
 For more complex examples, have a look in the ``examples`` directory. All
 examples are chosen to demonstrate only one thing. Also, don't be afraid to
 look at the source code. The implementation of the ``prompt`` function could be
