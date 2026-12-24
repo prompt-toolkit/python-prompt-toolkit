@@ -188,6 +188,9 @@ class Vt100Parser:
                 self._in_bracketed_paste = True
                 self._paste_buffer = ""
             else:
+                # Self-insert uses the decoded character, not the escape sequence.
+                if not isinstance(key, Keys):
+                    insert_text = key
                 self.feed_key_callback(KeyPress(key, insert_text))
 
     def feed(self, data: str) -> None:
