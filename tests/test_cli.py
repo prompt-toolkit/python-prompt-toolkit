@@ -263,6 +263,41 @@ def test_transformations():
     assert result.cursor_position == len("abcd")
 
 
+@pytest.mark.parametrize(
+    ("key", "expected"), [("u", "BAR"), ("l", "bar"), ("c", "Bar")]
+)
+def test_transform_word_across_newline(key, expected):
+    # Ctrl-P, Ctrl-E moves to the end of the first line.
+    result, _ = _feed_cli_with_input(
+        "foo\rbAr baz\x10\x05\x1b" + key + "\x1b\r", multiline=True
+    )
+    assert result.text == "foo\n" + expected + " baz"
+    assert result.cursor_position == len("foo\n" + expected)
+
+
+def test_uppercase_word_expands_character():
+    result, _ = _feed_cli_with_input("ßeta test\x01\x1bu\r")
+    assert result.text == "SSETA test"
+    assert result.cursor_position == len("SSETA")
+
+
+def test_transform_word_events():
+    bindings = KeyBindings()
+    changes = []
+    inserts = []
+
+    # Start listening after the initial text has been entered.
+    @bindings.add("c-t")
+    def track_changes(event):
+        buffer = event.current_buffer
+        buffer.on_text_changed += lambda b: changes.append(b.text)
+        buffer.on_text_insert += lambda b: inserts.append(b.text)
+
+    _feed_cli_with_input("ßeta test\x01\x14\x1bu\r", key_bindings=bindings)
+    assert changes == ["SSETA test"]
+    assert inserts == ["SSETA test"]
+
+
 def test_emacs_other_bindings():
     # Transpose characters.
     result, cli = _feed_cli_with_input("abcde\x14X\r")  # Ctrl-T

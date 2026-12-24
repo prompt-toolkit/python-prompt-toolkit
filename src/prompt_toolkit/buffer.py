@@ -1217,26 +1217,21 @@ class Buffer:
         :param fire_event: Fire `on_text_insert` event. This is mainly used to
             trigger autocompletion while typing.
         """
-        # Original text & cursor position.
-        otext = self.text
-        ocpos = self.cursor_position
-
-        # In insert/text mode.
+        # In overwrite mode, stop at the end of the current line.
+        count = 0
         if overwrite:
-            # Don't overwrite the newline itself. Just before the line ending,
-            # it should act like insert mode.
-            overwritten_text = otext[ocpos : ocpos + len(data)]
-            if "\n" in overwritten_text:
-                overwritten_text = overwritten_text[: overwritten_text.find("\n")]
+            pos = self.cursor_position
+            count = len(self.text[pos : pos + len(data)].partition("\n")[0])
+        self._replace_at_cursor(data, count, move_cursor, fire_event)
 
-            text = otext[:ocpos] + data + otext[ocpos + len(overwritten_text) :]
-        else:
-            text = otext[:ocpos] + data + otext[ocpos:]
+    def _replace_at_cursor(
+        self, data: str, count: int, move_cursor: bool = True, fire_event: bool = True
+    ) -> None:
+        """Replace exactly `count` characters, even across line breaks."""
+        pos = self.cursor_position
+        text = self.text[:pos] + data + self.text[pos + count :]
 
-        if move_cursor:
-            cpos = self.cursor_position + len(data)
-        else:
-            cpos = self.cursor_position
+        cpos = pos + len(data) if move_cursor else pos
 
         # Set new document.
         # (Set text and cursor position at the same time. Otherwise, setting
