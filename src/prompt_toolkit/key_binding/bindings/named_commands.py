@@ -293,17 +293,21 @@ def transpose_chars(event: E) -> None:
         b.swap_characters_before_cursor()
 
 
+def _transform_word(event: E, transform: Callable[[str], str]) -> None:
+    buff = event.current_buffer
+    for _ in range(event.arg):
+        end = buff.document.find_next_word_ending()
+        word = buff.document.text_after_cursor[:end]
+        # Case mapping can change the length (e.g. ß -> SS).
+        buff._replace_at_cursor(transform(word), len(word))
+
+
 @register("uppercase-word")
 def uppercase_word(event: E) -> None:
     """
     Uppercase the current (or following) word.
     """
-    buff = event.current_buffer
-
-    for i in range(event.arg):
-        pos = buff.document.find_next_word_ending()
-        words = buff.document.text_after_cursor[:pos]
-        buff.insert_text(words.upper(), overwrite=True)
+    _transform_word(event, str.upper)
 
 
 @register("downcase-word")
@@ -311,12 +315,7 @@ def downcase_word(event: E) -> None:
     """
     Lowercase the current (or following) word.
     """
-    buff = event.current_buffer
-
-    for i in range(event.arg):  # XXX: not DRY: see meta_c and meta_u!!
-        pos = buff.document.find_next_word_ending()
-        words = buff.document.text_after_cursor[:pos]
-        buff.insert_text(words.lower(), overwrite=True)
+    _transform_word(event, str.lower)
 
 
 @register("capitalize-word")
@@ -324,12 +323,7 @@ def capitalize_word(event: E) -> None:
     """
     Capitalize the current (or following) word.
     """
-    buff = event.current_buffer
-
-    for i in range(event.arg):
-        pos = buff.document.find_next_word_ending()
-        words = buff.document.text_after_cursor[:pos]
-        buff.insert_text(words.title(), overwrite=True)
+    _transform_word(event, str.title)
 
 
 @register("quoted-insert")
