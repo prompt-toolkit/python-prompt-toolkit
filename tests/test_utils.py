@@ -87,5 +87,5 @@ def test_get_cwidth() -> None:
     # Multi-codepoint sequences render as a single wide glyph.
     assert get_cwidth("👨‍👩‍👧") == 2
     assert get_cwidth("🇨🇳") == 2
-    # Control characters keep the previous clamped behaviour.
+    # Control characters keep the previous clamped behavior.
     assert get_cwidth("a\tb") == 2
