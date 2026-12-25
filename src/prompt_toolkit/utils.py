@@ -12,7 +12,7 @@ from typing import (
     TypeVar,
 )
 
-from wcwidth import wcwidth
+from wcwidth import wcswidth, wcwidth
 
 __all__ = [
     "Event",
@@ -143,7 +143,14 @@ class _CharSizesCache(dict[str, int]):
         if len(string) == 1:
             result = max(0, wcwidth(string))
         else:
-            result = sum(self[c] for c in string)
+            # wcswidth() accounts for multi-codepoint sequences (ZWJ emoji,
+            # regional-indicator flags) that occupy a single cell pair, where
+            # summing per-character widths would overcount. It returns -1 for
+            # strings containing control characters; fall back to summing
+            # per-character widths (clamped at 0) for those.
+            result = wcswidth(string)
+            if result < 0:
+                result = sum(self[c] for c in string)
 
         # Store in cache.
         self[string] = result

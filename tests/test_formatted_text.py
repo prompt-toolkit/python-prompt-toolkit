@@ -363,3 +363,11 @@ def test_split_lines_4():
         [("class:a", "line1")],
         [("class:a", "")],
     ]
+
+
+def test_fragment_list_width_emoji_sequence():
+    from prompt_toolkit.formatted_text.utils import fragment_list_width
+
+    assert fragment_list_width([("", "👨‍👩‍👧")]) == 2
+    assert fragment_list_width([("", "🇨🇳x")]) == 3
+    assert fragment_list_width([("[ZeroWidthEscape]", "👨‍👩‍👧")]) == 0

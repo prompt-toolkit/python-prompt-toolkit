@@ -56,10 +56,7 @@ def fragment_list_width(fragments: StyleAndTextTuples) -> int:
     """
     ZeroWidthEscape = "[ZeroWidthEscape]"
     return sum(
-        get_cwidth(c)
-        for item in fragments
-        for c in item[1]
-        if ZeroWidthEscape not in item[0]
+        get_cwidth(item[1]) for item in fragments if ZeroWidthEscape not in item[0]
     )
 
 
