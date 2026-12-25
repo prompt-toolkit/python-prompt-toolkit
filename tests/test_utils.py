@@ -76,3 +76,16 @@ def test_using_weights():
     # All zero-weight items.
     with pytest.raises(ValueError):
         take(take_using_weights(["A", "B", "C"], [0, 0, 0]), 70)
+
+
+def test_get_cwidth() -> None:
+    from prompt_toolkit.utils import get_cwidth
+
+    assert get_cwidth("") == 0
+    assert get_cwidth("hello") == 5
+    assert get_cwidth("你好") == 4
+    # Multi-codepoint sequences render as a single wide glyph.
+    assert get_cwidth("👨‍👩‍👧") == 2
+    assert get_cwidth("🇨🇳") == 2
+    # Control characters keep the previous clamped behaviour.
+    assert get_cwidth("a\tb") == 2
