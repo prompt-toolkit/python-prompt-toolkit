@@ -165,7 +165,7 @@ class _CompiledGrammar:
                 return node.regex
 
             elif isinstance(node, Lookahead):
-                before = "(?!" if node.negative else "(="
+                before = "(?!" if node.negative else "(?="
                 return before + transform(node.childnode) + ")"
 
             # A `Variable` wraps the children into a named group.
@@ -174,11 +174,10 @@ class _CompiledGrammar:
 
             # `Repeat`.
             elif isinstance(node, Repeat):
-                if node.max_repeat is None:
-                    if node.min_repeat == 0:
-                        repeat_sign = "*"
-                    elif node.min_repeat == 1:
-                        repeat_sign = "+"
+                if node.max_repeat is None and node.min_repeat == 0:
+                    repeat_sign = "*"
+                elif node.max_repeat is None and node.min_repeat == 1:
+                    repeat_sign = "+"
                 else:
                     repeat_sign = "{%i,%s}" % (
                         node.min_repeat,
@@ -332,13 +331,14 @@ class _CompiledGrammar:
                 # If we have a repetition of 8 times. That would mean that the
                 # current input could have for instance 7 times a complete
                 # match, followed by a partial match.
-                prefix = cls._transform(node.childnode, create_group_func)
-
-                if node.max_repeat == 1:
+                if node.max_repeat == 0:
+                    yield ""
+                elif node.max_repeat == 1:
                     yield from transform(node.childnode)
                 else:
+                    prefix = cls._transform(node.childnode, create_group_func)
                     for c_str in transform(node.childnode):
-                        if node.max_repeat:
+                        if node.max_repeat is not None:
                             repeat_sign = "{,%i}" % (node.max_repeat - 1)
                         else:
                             repeat_sign = "*"

@@ -148,20 +148,20 @@ def tokenize_regex(input: str) -> list[str]:
     p = re.compile(
         r"""^(
         \(\?P\<[a-zA-Z0-9_-]+\>  | # Start of named group.
-        \(\?#[^)]*\)             | # Comment
+        \(\?\#[^)]*\)            | # Comment
         \(\?=                    | # Start of lookahead assertion
         \(\?!                    | # Start of negative lookahead assertion
         \(\?<=                   | # If preceded by.
-        \(\?<                    | # If not preceded by.
-        \(?:                     | # Start of group. (non capturing.)
+        \(\?<!                   | # If not preceded by.
+        \(\?:                    | # Start of group. (non capturing.)
+        \(\?[iLmsux]+\)          | # Flags.
+        \(\?P=[a-zA-Z0-9_-]+\)   | # Back reference to named group
         \(                       | # Start of group.
-        \(?[iLmsux]              | # Flags.
-        \(?P=[a-zA-Z]+\)         | # Back reference to named group
         \)                       | # End of group.
         \{[^{}]*\}               | # Repetition
-        \*\? | \+\? | \?\?\      | # Non greedy repetition.
+        \*\? | \+\? | \?\?       | # Non greedy repetition.
         \* | \+ | \?             | # Repetition
-        \#.*\n                   | # Comment
+        \#[^\n]*                 | # Comment
         \\. |
 
         # Character group.
@@ -222,10 +222,14 @@ def parse_regex(regex_tokens: list[str]) -> Node:
                 result.append(variable)
 
             elif t in ("*", "*?"):
+                if result == []:
+                    raise Exception("Nothing to repeat." + repr(tokens))
                 greedy = t == "*"
                 result[-1] = Repeat(result[-1], greedy=greedy)
 
             elif t in ("+", "+?"):
+                if result == []:
+                    raise Exception("Nothing to repeat." + repr(tokens))
                 greedy = t == "+"
                 result[-1] = Repeat(result[-1], min_repeat=1, greedy=greedy)
 
