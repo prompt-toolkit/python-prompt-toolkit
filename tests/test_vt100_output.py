@@ -1,6 +1,20 @@
 from __future__ import annotations
 
-from prompt_toolkit.output.vt100 import _256_colors, _get_closest_ansi_color
+from io import StringIO
+
+from prompt_toolkit.data_structures import Size
+from prompt_toolkit.output.vt100 import (
+    Vt100_Output,
+    _256_colors,
+    _get_closest_ansi_color,
+)
+
+
+def test_ask_for_colors():
+    stdout = StringIO()
+    output = Vt100_Output(stdout, lambda: Size(rows=24, columns=80))
+    output.ask_for_colors()
+    assert stdout.getvalue() == "\x1b]10;?\x1b\\\x1b]11;?\x1b\\"
 
 
 def test_get_closest_ansi_color():

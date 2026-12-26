@@ -21,6 +21,11 @@ __all__ = [
 # newline.)
 _cpr_response_re = re.compile("^" + re.escape("\x1b[") + r"\d+;\d+R\Z")
 
+_color_response_re = re.compile(
+    r"\x1b\](10|11);rgb:(?:[0-9a-fA-F]{1,4}/){2}[0-9a-fA-F]{1,4}(?:\x07|\x1b\\)\Z"
+)
+_color_response_prefix_re = re.compile(r"\x1b\]1[01];rgb:[0-9a-fA-F/]{0,14}\x1b?\Z")
+
 # Mouse events:
 # Typical: "Esc[MaB*"  Urxvt: "Esc[96;14;13M" and for Xterm SGR: "Esc[<64;85;12M"
 _mouse_event_re = re.compile("^" + re.escape("\x1b[") + r"(<?[\d;]+[mM]|M...)\Z")
@@ -46,6 +51,13 @@ class _IsPrefixOfLongerMatchCache(dict[str, bool]):
     """
 
     def __missing__(self, prefix: str) -> bool:
+        if prefix.startswith("\x1b]"):
+            return (
+                "\x1b]10;rgb:".startswith(prefix)
+                or "\x1b]11;rgb:".startswith(prefix)
+                or _color_response_prefix_re.match(prefix) is not None
+            )
+
         # (hard coded) If this could be a prefix of a CPR response, return
         # True.
         if _cpr_response_prefix_re.match(prefix) or _mouse_event_prefix_re.match(
@@ -113,6 +125,11 @@ class Vt100Parser:
 
         elif _mouse_event_re.match(prefix):
             return Keys.Vt100MouseEvent
+
+        if color := _color_response_re.match(prefix):
+            if color[1] == "10":
+                return Keys.ForegroundColorResponse
+            return Keys.BackgroundColorResponse
 
         # Otherwise, use the mappings.
         try:

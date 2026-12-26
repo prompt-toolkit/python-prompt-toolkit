@@ -125,6 +125,28 @@ def test_invalid(processor, stream):
     assert processor.keys[2].key == "*"
 
 
+@pytest.mark.parametrize("terminator", ["\x07", "\x1b\\"])
+def test_color_responses(processor, stream, terminator):
+    foreground = "\x1b]10;rgb:fcfc/fcfc/fcfc" + terminator
+    background = "\x1b]11;rgb:23/26/27" + terminator
+    stream.feed("a" + foreground + background[:-1])
+    stream.feed(background[-1] + "b")
+
+    assert [k.key for k in processor.keys] == [
+        "a",
+        Keys.ForegroundColorResponse,
+        Keys.BackgroundColorResponse,
+        "b",
+    ]
+    assert processor.keys[1].data == foreground
+    assert processor.keys[2].data == background
+
+
+def test_incomplete_color_response(processor, stream):
+    stream.feed_and_flush("\x1b]11;rgb:23/26")
+    assert "".join(k.data for k in processor.keys) == "\x1b]11;rgb:23/26"
+
+
 def test_cpr_response(processor, stream):
     stream.feed("a\x1b[40;10Rb")
     assert len(processor.keys) == 3
