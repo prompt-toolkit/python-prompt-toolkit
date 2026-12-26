@@ -318,6 +318,8 @@ class FormattedTextControl(UIControl):
         )
         # Only cache one fragment list. We don't need the previous item.
 
+        self._width_cache: tuple[str, int] | None = None
+
         # Render info for the mouse support.
         self._fragments: StyleAndTextTuples | None = None
 
@@ -346,8 +348,16 @@ class FormattedTextControl(UIControl):
         That is the width of the longest line.
         """
         text = fragment_list_to_text(self._get_formatted_text_cached())
-        line_lengths = [get_cwidth(l) for l in text.split("\n")]
-        return max(line_lengths)
+
+        # Reuse the width across layout passes and redraws that only change
+        # styles (e.g. moving a highlight), even for lists of long lines.
+        cached = self._width_cache
+        if cached is not None and cached[0] == text:
+            return cached[1]
+
+        width = max(get_cwidth(line) for line in text.split("\n"))
+        self._width_cache = (text, width)
+        return width
 
     def preferred_height(
         self,
