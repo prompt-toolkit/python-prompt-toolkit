@@ -71,6 +71,20 @@ def test_is_cursor_at_the_end(document):
     assert not Document("hello", 4).is_cursor_at_the_end
 
 
+def test_unicode_word_boundaries():
+    doc = Document(" café! ", cursor_position=4)
+    assert doc.get_word_under_cursor() == "café"
+    assert doc.find_boundaries_of_current_word(include_leading_whitespace=True) == (
+        -4,
+        1,
+    )
+
+    doc = Document(" café! ", cursor_position=5)
+    assert doc.get_word_before_cursor() == "café"
+    assert doc.get_word_under_cursor() == "!"
+    assert doc.get_word_under_cursor(WORD=True) == "café!"
+
+
 def test_get_word_before_cursor_with_whitespace_and_pattern():
     text = "foobar "
     document = Document(text=text, cursor_position=len(text))

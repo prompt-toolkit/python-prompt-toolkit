@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import bisect
 import re
-import string
 import weakref
 from collections.abc import Callable, Iterable
 from re import Pattern
@@ -25,11 +24,9 @@ __all__ = [
 # characters a word, but also a group of special characters a word, as long as
 # it doesn't contain a space.)
 # (This is a 'word' in Vi.)
-_FIND_WORD_RE = re.compile(r"([a-zA-Z0-9_]+|[^a-zA-Z0-9_\s]+)")
-_FIND_CURRENT_WORD_RE = re.compile(r"^([a-zA-Z0-9_]+|[^a-zA-Z0-9_\s]+)")
-_FIND_CURRENT_WORD_INCLUDE_TRAILING_WHITESPACE_RE = re.compile(
-    r"^(([a-zA-Z0-9_]+|[^a-zA-Z0-9_\s]+)\s*)"
-)
+_FIND_WORD_RE = re.compile(r"(\w+|[^\w\s]+)")
+_FIND_CURRENT_WORD_RE = re.compile(r"^(\w+|[^\w\s]+)")
+_FIND_CURRENT_WORD_INCLUDE_TRAILING_WHITESPACE_RE = re.compile(r"^((\w+|[^\w\s]+)\s*)")
 
 # Regex for finding "WORDS" in documents.
 # (This is a 'WORD in Vi.)
@@ -524,16 +521,12 @@ class Document:
         match_before = get_regex(include_leading_whitespace).search(text_before_cursor)
         match_after = get_regex(include_trailing_whitespace).search(text_after_cursor)
 
-        # When there is a match before and after, and we're not looking for
-        # WORDs, make sure that both the part before and after the cursor are
-        # either in the [a-zA-Z_] alphabet or not. Otherwise, drop the part
-        # before the cursor.
+        # Only join the two halves if the characters on either side of the
+        # cursor belong to the same word.
         if not WORD and match_before and match_after:
             c1 = self.text[self.cursor_position - 1]
             c2 = self.text[self.cursor_position]
-            alphabet = string.ascii_letters + "0123456789_"
-
-            if (c1 in alphabet) != (c2 in alphabet):
+            if not _FIND_WORD_RE.fullmatch(c1 + c2):
                 match_before = None
 
         return (

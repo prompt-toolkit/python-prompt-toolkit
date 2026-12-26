@@ -280,6 +280,18 @@ def test_word_completer_static_word_list():
     assert [c.text for c in completions] == ["abc", "aaa"]
 
 
+def test_word_completer_with_diacritics():
+    completer = WordCompleter(["aézzz", "éxxx", "zebra"])
+
+    for prefix in ("aé", "aéz"):
+        completions = completer.get_completions(
+            Document("cmd " + prefix), CompleteEvent()
+        )
+        assert [(c.text, c.start_position) for c in completions] == [
+            ("aézzz", -len(prefix))
+        ]
+
+
 def test_word_completer_ignore_case():
     completer = WordCompleter(["abc", "def", "aaa"], ignore_case=True)
     completions = completer.get_completions(Document("a"), CompleteEvent())
