@@ -181,6 +181,8 @@ class Keys(str, Enum):
     ScrollDown = "<scroll-down>"
 
     CPRResponse = "<cursor-position-response>"
+    ForegroundColorResponse = "<foreground-color-response>"
+    BackgroundColorResponse = "<background-color-response>"
     Vt100MouseEvent = "<vt100-mouse-event>"
     WindowsMouseEvent = "<windows-mouse-event>"
     BracketedPaste = "<bracketed-paste>"

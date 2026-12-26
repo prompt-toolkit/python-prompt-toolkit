@@ -134,6 +134,8 @@ def load_basic_bindings() -> KeyBindings:
     @handle("c-insert")
     @handle("<sigint>")
     @handle(Keys.Ignore)
+    @handle(Keys.ForegroundColorResponse)
+    @handle(Keys.BackgroundColorResponse)
     def _ignore(event: E) -> None:
         """
         First, for any of these keys, Don't do anything by default. Also don't

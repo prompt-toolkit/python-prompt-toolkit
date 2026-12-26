@@ -706,6 +706,15 @@ class Vt100_Output(Output):
 
         flush_stdout(self.stdout, data)
 
+    def ask_for_colors(self) -> None:
+        """
+        Request the terminal's default foreground and background colors.
+        Bind Keys.ForegroundColorResponse and Keys.BackgroundColorResponse
+        to receive the raw OSC replies in event.data.
+        """
+        self.write_raw("\x1b]10;?\x1b\\\x1b]11;?\x1b\\")
+        self.flush()
+
     def ask_for_cpr(self) -> None:
         """
         Asks for a cursor position report (CPR).
