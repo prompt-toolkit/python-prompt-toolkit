@@ -172,9 +172,10 @@ class ProgressBar:
                 style="class:bottom-toolbar",
                 height=1,
             ),
-            filter=~is_done
-            & renderer_height_is_known
-            & Condition(lambda: self.bottom_toolbar is not None),
+            # Filter.__and__ caches on the left, so keep the cache local to this bar.
+            filter=Condition(lambda: self.bottom_toolbar is not None)
+            & ~is_done
+            & renderer_height_is_known,
         )
 
         def width_for_formatter(formatter: Formatter) -> AnyDimension:

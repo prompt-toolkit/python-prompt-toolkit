@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import gc
+import weakref
 
+from prompt_toolkit.input.defaults import create_pipe_input
+from prompt_toolkit.output import DummyOutput
+from prompt_toolkit.shortcuts import ProgressBar
 from prompt_toolkit.shortcuts.prompt import PromptSession
 
 
@@ -30,3 +34,13 @@ def test_prompt_session_memory_leak() -> None:
 
     after_delete_count = _count_prompt_session_instances()
     assert after_delete_count == before_count
+
+
+def test_progress_bar_memory_leak() -> None:
+    with create_pipe_input() as inp:
+        with ProgressBar(input=inp, output=DummyOutput()) as bar:
+            ref = weakref.ref(bar)
+
+    del bar
+    gc.collect()
+    assert ref() is None
