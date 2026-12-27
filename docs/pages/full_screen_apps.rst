@@ -347,6 +347,59 @@ the layout.
 The global key bindings are always active.
 
 
+Updating the screen from a background task
+------------------------------------------
+
+Suppose a report takes a few seconds to finish. We want to show each update
+without waiting for another key press. Press ``i`` to start watching and
+``q`` to quit, even while waiting for the next update.
+
+.. code:: python
+
+    import asyncio
+
+    from prompt_toolkit import Application
+    from prompt_toolkit.key_binding import KeyBindings
+    from prompt_toolkit.layout import Layout
+    from prompt_toolkit.widgets import Label
+
+
+    async def main():
+        status = Label('Press i to watch a report, q to quit.')
+        keys = KeyBindings()
+        app = Application(layout=Layout(status), key_bindings=keys, full_screen=True)
+        task = None
+
+        async def watch():
+            for page in range(1, 6):
+                await asyncio.sleep(1)  # Simulate waiting for the next page.
+                status.text = f'Received page {page} of 5'
+                app.invalidate()
+
+        @keys.add('i')
+        def start(event):
+            nonlocal task
+            if task is None or task.done():
+                task = app.create_background_task(watch())
+
+        @keys.add('q')
+        def quit_(event):
+            app.exit()
+
+        await app.run_async()
+
+
+    asyncio.run(main())
+
+``invalidate()`` schedules a repaint. The task must yield to the event loop
+for the repaint and key bindings to run. For a blocking I/O call, use
+``await asyncio.to_thread(...)`` instead of calling it directly.
+
+``create_background_task()`` ties the watcher to the application. Pressing
+``i`` twice won't start two watchers, and exiting cancels any unfinished
+watcher. If another process generates the report, it can keep running.
+
+
 More about the Window class
 ---------------------------
 
