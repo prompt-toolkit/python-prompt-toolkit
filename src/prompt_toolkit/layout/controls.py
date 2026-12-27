@@ -5,11 +5,12 @@ User interface Controls for the layout.
 from __future__ import annotations
 
 import time
+import weakref
 from abc import ABCMeta, abstractmethod
 from collections.abc import Callable, Hashable, Iterable
 from typing import TYPE_CHECKING, NamedTuple
 
-from prompt_toolkit.application.current import get_app
+from prompt_toolkit.application.current import get_app, get_app_or_none
 from prompt_toolkit.buffer import Buffer
 from prompt_toolkit.cache import SimpleCache
 from prompt_toolkit.data_structures import Point
@@ -555,6 +556,7 @@ class BufferControl(UIControl):
         ] = SimpleCache(maxsize=8)
 
         self._last_click_timestamp: float | None = None
+        self._height_cache: tuple[tuple[object, ...], int] | None = None
         self._last_get_processed_line: Callable[[int], _ProcessedLine] | None = None
 
     def __repr__(self) -> str:
@@ -616,8 +618,39 @@ class BufferControl(UIControl):
         wrap_lines: bool,
         get_line_prefix: GetLinePrefixCallable | None,
     ) -> int | None:
-        # Calculate the content height, if it was drawn on a screen with the
-        # given width.
+        # Nested containers can ask for the same height several times per
+        # redraw. Reuse only the measurement, never the processed fragments.
+        app = get_app_or_none()
+        if app is None or not app.is_running:
+            return self._measure_height(
+                width, max_available_height, wrap_lines, get_line_prefix
+            )
+
+        key = (
+            weakref.ref(app),
+            app.render_counter,
+            self.buffer.document,
+            width,
+            max_available_height,
+            wrap_lines,
+            get_line_prefix,
+        )
+        if self._height_cache is not None and self._height_cache[0] == key:
+            return self._height_cache[1]
+
+        height = self._measure_height(
+            width, max_available_height, wrap_lines, get_line_prefix
+        )
+        self._height_cache = (key, height)
+        return height
+
+    def _measure_height(
+        self,
+        width: int,
+        max_available_height: int,
+        wrap_lines: bool,
+        get_line_prefix: GetLinePrefixCallable | None,
+    ) -> int:
         height = 0
         content = self.create_content(width, height=1)  # Pass a dummy '1' as height.
 

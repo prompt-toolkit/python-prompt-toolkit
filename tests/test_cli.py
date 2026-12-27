@@ -9,6 +9,7 @@ from functools import partial
 
 import pytest
 
+from prompt_toolkit.application import get_app
 from prompt_toolkit.clipboard import ClipboardData, InMemoryClipboard
 from prompt_toolkit.enums import EditingMode
 from prompt_toolkit.filters import ViInsertMode
@@ -17,6 +18,7 @@ from prompt_toolkit.input.defaults import create_pipe_input
 from prompt_toolkit.input.vt100_parser import ANSI_SEQUENCES
 from prompt_toolkit.key_binding.bindings.named_commands import prefix_meta
 from prompt_toolkit.key_binding.key_bindings import KeyBindings
+from prompt_toolkit.layout.processors import DummyProcessor
 from prompt_toolkit.output import DummyOutput
 from prompt_toolkit.shortcuts import PromptSession
 
@@ -69,6 +71,34 @@ def test_simple_text_input():
     result, cli = _feed_cli_with_input("hello\r")
     assert result.text == "hello"
     assert cli.current_buffer.text == "hello"
+
+
+def test_prompt_processor_calls_per_render():
+    calls = []
+
+    class CountingProcessor(DummyProcessor):
+        def apply_transformation(self, ti):
+            if not get_app().is_done:
+                calls.append((get_app().render_counter, ti.document.text, ti.height))
+            return super().apply_transformation(ti)
+
+    with create_pipe_input() as inp:
+        session = PromptSession(
+            input=inp, output=DummyOutput(), input_processors=[CountingProcessor()]
+        )
+
+        def send_key(app):
+            if not app.is_done:
+                inp.send_text("\r" if app.current_buffer.text else "x")
+
+        session.app.after_render += send_key
+        assert session.prompt() == "x"
+
+    # Measure once and draw once, even when nested containers request
+    # the same preferred height multiple times during one redraw.
+    assert any(text == "x" for _, text, _ in calls)
+    assert len({height for _, _, height in calls}) == 2
+    assert len(calls) == len(set(calls))
 
 
 def test_emacs_cursor_movements():
