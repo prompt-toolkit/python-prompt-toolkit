@@ -173,7 +173,11 @@ class ScrollablePane(Container):
                 focused_window
             ]
         except KeyError:
-            pass  # No window focused here. Don't scroll.
+            # Even without focus, a resize or shorter content can leave
+            # the scroll position beyond the end of the virtual screen.
+            self.vertical_scroll = max(
+                0, min(self.vertical_scroll, virtual_height - write_position.height)
+            )
         else:
             # Make sure this window is visible.
             self._make_window_visible(
