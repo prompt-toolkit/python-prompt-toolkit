@@ -82,6 +82,9 @@ class CompletionState:
         #: this point.
         self.completions = completions or []
 
+        #: True after automatic completion has finished, until navigation starts.
+        self.generated_while_typing = False
+
         #: Position in the `completions` array.
         #: This can be `None` to indicate "no completion", the original text.
         self.complete_index = complete_index  # Position in the `_completions` array.
@@ -98,6 +101,7 @@ class CompletionState:
         if self.completions:
             assert index is None or 0 <= index < len(self.completions)
             self.complete_index = index
+            self.generated_while_typing = False
 
     def new_text_and_position(self) -> tuple[str, int]:
         """
@@ -858,6 +862,32 @@ class Buffer:
         if index < len(self._working_lines):
             self.working_index = index
             self.cursor_position = len(self.text)
+
+    def insert_common_part(self) -> bool:
+        """
+        Insert the common suffix of the current completions, if any.
+        Return whether text was inserted.
+        """
+        state = self.complete_state
+        if not state or state.complete_index is not None:
+            return False
+
+        completions = state.completions
+        common_part = get_common_complete_suffix(state.original_document, completions)
+        if not common_part:
+            return False
+
+        self.insert_text(common_part)
+        if len(completions) > 1:
+            # Reuse the results instead of running the completer again.
+            # See https://github.com/ipython/ipython/issues/9658
+            completions[:] = [
+                c.new_completion_from_position(len(common_part)) for c in completions
+            ]
+            self._set_completions(completions)
+        else:
+            self.complete_state = None
+        return True
 
     def complete_next(self, count: int = 1, disable_wrap_around: bool = False) -> None:
         """
@@ -1795,23 +1825,7 @@ class Buffer:
                     self.go_to_completion(len(completions) - 1)
 
                 elif insert_common_part:
-                    common_part = get_common_complete_suffix(document, completions)
-                    if common_part:
-                        # Insert the common part, update completions.
-                        self.insert_text(common_part)
-                        if len(completions) > 1:
-                            # (Don't call `async_completer` again, but
-                            # recalculate completions. See:
-                            # https://github.com/ipython/ipython/issues/9658)
-                            completions[:] = [
-                                c.new_completion_from_position(len(common_part))
-                                for c in completions
-                            ]
-
-                            self._set_completions(completions=completions)
-                        else:
-                            self.complete_state = None
-                    else:
+                    if not self.insert_common_part():
                         # When we were asked to insert the "common"
                         # prefix, but there was no common suffix but
                         # still exactly one match, then select the
@@ -1820,6 +1834,9 @@ class Buffer:
                         # exactly one match.)
                         if len(completions) == 1:
                             self.go_to_completion(0)
+
+                elif complete_event.text_inserted:
+                    complete_state.generated_while_typing = True
 
             else:
                 # If the last operation was an insert, (not a delete), restart

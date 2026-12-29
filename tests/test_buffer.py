@@ -1,8 +1,13 @@
 from __future__ import annotations
 
+import asyncio
+from types import SimpleNamespace
+
 import pytest
 
 from prompt_toolkit.buffer import Buffer
+from prompt_toolkit.completion import WordCompleter
+from prompt_toolkit.key_binding.bindings.completion import generate_completions
 
 
 @pytest.fixture
@@ -110,3 +115,44 @@ def test_swap_characters_before_cursor(_buffer):
     _buffer.swap_characters_before_cursor()
 
     assert _buffer.text == "hello wrold"
+
+
+@pytest.mark.parametrize("complete_while_typing", [True, False])
+def test_tab_inserts_common_part_before_cycling(complete_while_typing):
+    async def run():
+        buffer = Buffer(
+            completer=WordCompleter(["apple", "apply"]),
+            complete_while_typing=complete_while_typing,
+        )
+        event = SimpleNamespace(current_buffer=buffer)
+        buffer.insert_text("a")
+        await asyncio.sleep(0)  # Let the synchronous WordCompleter finish.
+        assert (buffer.complete_state is not None) == complete_while_typing
+
+        for expected in ["appl", "apple", "apply", "appl", "apple"]:
+            generate_completions(event)
+            await asyncio.sleep(0)
+            assert buffer.text == expected
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("prefix", ["a", "appl"])
+def test_tab_navigates_automatic_completions(prefix):
+    async def run():
+        buffer = Buffer(
+            completer=WordCompleter(["apple", "apply"]),
+            complete_while_typing=True,
+        )
+        buffer.insert_text(prefix)
+        await asyncio.sleep(0)
+
+        if prefix == "a":
+            # Navigation already started, even after wrapping to the original text.
+            buffer.complete_previous()
+            buffer.complete_next()
+
+        generate_completions(SimpleNamespace(current_buffer=buffer))
+        assert buffer.text == "apple"
+
+    asyncio.run(run())
