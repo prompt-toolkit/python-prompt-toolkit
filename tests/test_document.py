@@ -5,6 +5,19 @@ import re
 import pytest
 
 from prompt_toolkit.document import Document
+from prompt_toolkit.selection import SelectionState
+
+
+def test_insert_before_preserves_shift_selection():
+    selection = SelectionState(original_cursor_position=1)
+    selection.enter_shift_mode()
+    document = Document("abc", cursor_position=3, selection=selection)
+
+    prefixed = document.insert_before("> ")
+
+    assert prefixed.selection.shift_mode
+    assert prefixed.selection_range() == (3, 5)
+    assert document.selection_range() == (1, 3)
 
 
 @pytest.fixture
