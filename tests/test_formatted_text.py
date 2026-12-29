@@ -89,6 +89,17 @@ def test_ansi_formatting():
     assert isinstance(to_formatted_text(value), FormattedText)
 
 
+def test_incomplete_ansi_colors_do_not_set_other_styles():
+    for params in ("38;5", "48;2", "38;2;1;4"):
+        value = ANSI(f"\x1b[31m\x1b[{params}mX")
+        assert to_formatted_text(value) == [("ansired", "X")]
+
+
+def test_invalid_ansi_color_preserves_previous_color():
+    value = ANSI("\x1b[31;44m\x1b[38;2;300;0;0;48;5;256;1mX")
+    assert to_formatted_text(value) == [("ansired bg:ansiblue bold", "X")]
+
+
 def test_ansi_dim():
     # Test dim formatting
     value = ANSI("\x1b[2mhello\x1b[0m")

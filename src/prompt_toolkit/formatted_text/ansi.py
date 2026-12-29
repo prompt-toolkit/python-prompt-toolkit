@@ -198,31 +198,26 @@ class ANSI:
                 self._reverse = False
                 self._hidden = False
 
-            elif attr in (38, 48) and len(attrs) > 1:
-                n = attrs.pop()
+            elif attr in (38, 48) and attrs:
+                mode = attrs.pop()
+                if mode == 5 and attrs:
+                    color = _256_colors.get(attrs.pop())
+                    if color is None:
+                        continue
+                elif mode == 2:
+                    if len(attrs) < 3:
+                        break
+                    r, g, b = attrs.pop(), attrs.pop(), attrs.pop()
+                    if max(r, g, b) > 255:
+                        continue
+                    color = f"#{r:02x}{g:02x}{b:02x}"
+                else:
+                    continue
 
-                # 256 colors.
-                if n == 5 and len(attrs) >= 1:
-                    if attr == 38:
-                        m = attrs.pop()
-                        self._color = _256_colors.get(m)
-                    elif attr == 48:
-                        m = attrs.pop()
-                        self._bgcolor = _256_colors.get(m)
-
-                # True colors.
-                if n == 2 and len(attrs) >= 3:
-                    try:
-                        color_str = (
-                            f"#{attrs.pop():02x}{attrs.pop():02x}{attrs.pop():02x}"
-                        )
-                    except IndexError:
-                        pass
-                    else:
-                        if attr == 38:
-                            self._color = color_str
-                        elif attr == 48:
-                            self._bgcolor = color_str
+                if attr == 38:
+                    self._color = color
+                else:
+                    self._bgcolor = color
 
     def _create_style_string(self) -> str:
         """
