@@ -5,6 +5,7 @@ The `Document` that implements all the text operations/querying.
 from __future__ import annotations
 
 import bisect
+import copy
 import re
 import string
 import weakref
@@ -1170,11 +1171,8 @@ class Document:
         selection_state = self.selection
 
         if selection_state:
-            selection_state = SelectionState(
-                original_cursor_position=selection_state.original_cursor_position
-                + len(text),
-                type=selection_state.type,
-            )
+            selection_state = copy.copy(selection_state)
+            selection_state.original_cursor_position += len(text)
 
         return Document(
             text=text + self.text,
