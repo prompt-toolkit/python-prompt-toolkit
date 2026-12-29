@@ -83,10 +83,11 @@ class FuzzyCompleter(Completer):
             pattern=re.compile(self._get_pattern())
         )
 
-        # Get completions
+        # Remove the fuzzy query, but keep the surrounding text for the completer.
+        start = document.cursor_position - len(word_before_cursor)
         document2 = Document(
-            text=document.text[: document.cursor_position - len(word_before_cursor)],
-            cursor_position=document.cursor_position - len(word_before_cursor),
+            text=document.text[:start] + document.text_after_cursor,
+            cursor_position=start,
         )
 
         inner_completions = list(
