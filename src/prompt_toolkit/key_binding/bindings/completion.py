@@ -39,8 +39,10 @@ def generate_completions(event: E) -> None:
     """
     b = event.current_buffer
 
-    # When already navigating through completions, select the next one.
     if b.complete_state:
+        # A menu opened while typing hasn't had its first Tab yet.
+        if b.complete_state.generated_while_typing and b.insert_common_part():
+            return
         b.complete_next()
     else:
         b.start_completion(insert_common_part=True)
