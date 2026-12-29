@@ -127,6 +127,31 @@ def test_pathcompleter_completes_directories_with_only_directories():
     shutil.rmtree(test_dir)
 
 
+def test_pathcompleter_appends_separator_to_directories(tmp_path):
+    (tmp_path / "subdir").mkdir()
+    (tmp_path / "summary").touch()
+    completer = PathCompleter(get_paths=lambda: [str(tmp_path)], append_separator=True)
+    event = CompleteEvent()
+
+    directory, file = completer.get_completions(Document("su"), event)
+    assert directory.text == "bdir" + os.sep
+    assert directory.display_text == "subdir/"
+    assert file.text == "mmary"
+
+    # A fully typed directory can still be completed into its contents.
+    (directory,) = completer.get_completions(Document("subdir"), event)
+    assert directory.text == os.sep
+
+
+def test_pathcompleter_does_not_duplicate_separator(tmp_path):
+    (tmp_path / "subdir").mkdir()
+    completer = PathCompleter(get_paths=lambda: [str(tmp_path)], append_separator=True)
+    for separator in {os.sep, "/"}:
+        document = Document("sub" + separator + "file", cursor_position=3)
+        (directory,) = completer.get_completions(document, CompleteEvent())
+        assert directory.text == "dir"
+
+
 def test_pathcompleter_respects_completions_under_min_input_len():
     # setup: create a test dir with 10 files
     test_dir = tempfile.mkdtemp()

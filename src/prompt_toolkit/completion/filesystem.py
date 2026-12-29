@@ -22,6 +22,8 @@ class PathCompleter(Completer):
                         this file should show up in the completion. ``None``
                         when no filtering has to be done.
     :param min_input_len: Don't do autocompletion when the input string is shorter.
+    :param append_separator: Append the platform's path separator when completing
+                             a directory. By default only the display has a slash.
     """
 
     def __init__(
@@ -31,12 +33,14 @@ class PathCompleter(Completer):
         file_filter: Callable[[str], bool] | None = None,
         min_input_len: int = 0,
         expanduser: bool = False,
+        append_separator: bool = False,
     ) -> None:
         self.only_directories = only_directories
         self.get_paths = get_paths or (lambda: ["."])
         self.file_filter = file_filter or (lambda _: True)
         self.min_input_len = min_input_len
         self.expanduser = expanduser
+        self.append_separator = append_separator
 
     def get_completions(
         self, document: Document, complete_event: CompleteEvent
@@ -84,10 +88,12 @@ class PathCompleter(Completer):
                 full_name = os.path.join(directory, filename)
 
                 if os.path.isdir(full_name):
-                    # For directories, add a slash to the filename.
-                    # (We don't add them to the `completion`. Users can type it
-                    # to trigger the autocompletion themselves.)
                     filename += "/"
+                    if self.append_separator and document.current_char not in (
+                        os.sep,
+                        os.altsep,
+                    ):
+                        completion += os.sep
                 elif self.only_directories:
                     continue
 
