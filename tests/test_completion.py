@@ -6,6 +6,8 @@ import shutil
 import tempfile
 from contextlib import contextmanager
 
+import pytest
+
 from prompt_toolkit.completion import (
     CompleteEvent,
     FuzzyWordCompleter,
@@ -189,22 +191,19 @@ def test_pathcompleter_respects_completions_under_min_input_len():
     shutil.rmtree(test_dir)
 
 
-def test_pathcompleter_does_not_expanduser_by_default():
-    completer = PathCompleter()
-    doc_text = "~"
-    doc = Document(doc_text, len(doc_text))
-    event = CompleteEvent()
-    completions = list(completer.get_completions(doc, event))
-    assert [] == completions
+@pytest.mark.parametrize(
+    ("completer", "expected"),
+    [(PathCompleter(), []), (PathCompleter(expanduser=True), ["home/"])],
+)
+def test_pathcompleter_can_expanduser(tmp_path, monkeypatch, completer, expected):
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.chdir(tmp_path)
 
-
-def test_pathcompleter_can_expanduser():
-    completer = PathCompleter(expanduser=True)
-    doc_text = "~"
-    doc = Document(doc_text, len(doc_text))
-    event = CompleteEvent()
-    completions = list(completer.get_completions(doc, event))
-    assert len(completions) > 0
+    completions = completer.get_completions(Document("~"), CompleteEvent())
+    assert [c.display_text for c in completions] == expected
 
 
 def test_pathcompleter_can_apply_file_filter():
