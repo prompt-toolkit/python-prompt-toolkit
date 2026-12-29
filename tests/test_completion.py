@@ -8,6 +8,9 @@ from contextlib import contextmanager
 
 from prompt_toolkit.completion import (
     CompleteEvent,
+    Completer,
+    Completion,
+    FuzzyCompleter,
     FuzzyWordCompleter,
     NestedCompleter,
     PathCompleter,
@@ -398,6 +401,19 @@ def test_fuzzy_completer():
     # Multiple words. (Check last only.)
     completions = completer.get_completions(Document("test txt"), CompleteEvent())
     assert [c.text for c in completions] == ["users.txt", "accounts.txt"]
+
+
+def test_fuzzy_completer_preserves_text_after_cursor():
+    class ColumnCompleter(Completer):
+        def get_completions(self, document, complete_event):
+            if document.text_after_cursor == " FROM books":
+                yield Completion("title")
+
+    document = Document("SELECT tt FROM books", cursor_position=len("SELECT tt"))
+    completer = FuzzyCompleter(ColumnCompleter())
+    completions = completer.get_completions(document, CompleteEvent())
+
+    assert [(c.text, c.start_position) for c in completions] == [("title", -2)]
 
 
 def test_nested_completer():
