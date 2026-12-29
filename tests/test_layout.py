@@ -1,10 +1,16 @@
 from __future__ import annotations
 
+from io import StringIO
+
 import pytest
 
+from prompt_toolkit.application import Application
+from prompt_toolkit.data_structures import Size
+from prompt_toolkit.input import DummyInput
 from prompt_toolkit.layout import InvalidLayoutError, Layout
 from prompt_toolkit.layout.containers import HSplit, VSplit, Window
-from prompt_toolkit.layout.controls import BufferControl
+from prompt_toolkit.layout.controls import BufferControl, FormattedTextControl
+from prompt_toolkit.output.vt100 import Vt100_Output
 
 
 def test_layout_class():
@@ -51,3 +57,49 @@ def test_layout_class():
 def test_create_invalid_layout():
     with pytest.raises(InvalidLayoutError):
         Layout(HSplit([]))
+
+
+@pytest.fixture
+def render_line():
+    stdout = StringIO()
+    output = Vt100_Output(stdout, lambda: Size(rows=2, columns=10))
+    window = Window()
+    app = Application(layout=Layout(window), input=DummyInput(), output=output)
+
+    def render(text):
+        stdout.seek(0)
+        stdout.truncate()
+        window.content = FormattedTextControl(text)
+        app.renderer.render(app, app.layout)
+        return stdout.getvalue()
+
+    return render
+
+
+@pytest.mark.parametrize("text", ["link", "界", "12345"])
+def test_trailing_zero_width_escape(render_line, text):
+    render_line("start")
+
+    # Close the hyperlink immediately, even at the right edge of the screen.
+    start = "\x1b]8;;https://example.com\x1b\\"
+    end = "\x1b]8;;\x1b\\"
+    line = [
+        ("", "start"),
+        ("[ZeroWidthEscape]", start),
+        ("", text),
+        ("[ZeroWidthEscape]", end),
+    ]
+    output = render_line(line)
+    assert start in output
+    assert text[-1] + end in output
+
+    # An unchanged frame should not repeat the escape sequence.
+    assert end not in render_line(line)
+
+
+def test_adding_escape_after_trailing_spaces(render_line):
+    # Only the escape changed. Move to its column without printing spaces.
+    render_line("abc  ")
+    marker = "\x1b]133;D\x07"
+    output = render_line([("", "abc  "), ("[ZeroWidthEscape]", marker)])
+    assert "\x1b[5C" + marker in output

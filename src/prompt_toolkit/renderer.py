@@ -202,6 +202,7 @@ def _output_screen_diff(
         previous_max_line_len = min(width - 1, get_max_column_index(previous_row))
 
         # Loop over the columns.
+        row_changed = False
         c = 0  # Column counter.
         while c <= new_max_line_len:
             new_char = new_row[c]
@@ -212,6 +213,7 @@ def _output_screen_diff(
             # draw the output. (Because of the performance, we don't call
             # `Char.__ne__`, but inline the same expression.)
             if new_char.char != old_char.char or new_char.style != old_char.style:
+                row_changed = True
                 current_pos = move_cursor(Point(x=c, y=y))
 
                 # Send injected escape sequences to output.
@@ -222,6 +224,18 @@ def _output_screen_diff(
                 current_pos = Point(x=current_pos.x + char_width, y=current_pos.y)
 
             c += char_width
+
+        # Trailing escapes (e.g. a hyperlink terminator) have no following
+        # character to trigger their output. Don't pad the line to draw them.
+        if zero_width_escapes_row:
+            for x, escape in sorted(zero_width_escapes_row.items()):
+                if c <= x <= width and (
+                    row_changed
+                    or escape != previous_screen.zero_width_escapes[y].get(x)
+                ):
+                    if current_pos.x != x or current_pos.y != y:
+                        current_pos = move_cursor(Point(x=x, y=y))
+                    write_raw(escape)
 
         # If the new line is shorter, trim it.
         if previous_screen and new_max_line_len < previous_max_line_len:
