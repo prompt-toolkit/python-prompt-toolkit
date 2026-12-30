@@ -139,3 +139,27 @@ def test_cpr_response_2(processor, stream):
     assert len(processor.keys) == 2
     assert processor.keys[0].key == Keys.CPRResponse
     assert processor.keys[1].key == Keys.ControlJ
+
+
+def test_bracketed_paste_across_reads(processor, stream):
+    content = "a\n🦋\x1b[201x\x1b[200~b"
+    for c in "\x1b[200~" + content + "\x1b[201~":
+        stream.feed(c)
+    assert [(k.key, k.data) for k in processor.keys] == [(Keys.BracketedPaste, content)]
+
+
+def test_many_bracketed_pastes_in_one_read(processor, stream):
+    stream.feed("\x1b[200~abc\x1b[201~" * 2000 + "\x1b[A")
+    assert [(k.key, k.data) for k in processor.keys] == [
+        (Keys.BracketedPaste, "abc")
+    ] * 2000 + [(Keys.Up, "\x1b[A")]
+
+
+def test_reset_during_bracketed_paste(processor, stream):
+    stream.feed("\x1b[200~discard\x1b[20")
+    stream.reset()
+    stream.feed("x\x1b[200~\x1b[201~")
+    assert [(k.key, k.data) for k in processor.keys] == [
+        ("x", "x"),
+        (Keys.BracketedPaste, ""),
+    ]
