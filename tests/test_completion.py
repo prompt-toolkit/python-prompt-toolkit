@@ -94,6 +94,15 @@ def test_pathcompleter_completes_files_in_absolute_directory():
     shutil.rmtree(test_dir)
 
 
+def test_pathcompleter_does_not_repeat_matches_for_absolute_paths(tmp_path):
+    (tmp_path / "report.csv").touch()
+    completer = PathCompleter(get_paths=lambda: [str(tmp_path), str(tmp_path.parent)])
+    doc = Document(str(tmp_path / "rep"))
+
+    matches = [c.text for c in completer.get_completions(doc, CompleteEvent())]
+    assert matches == ["ort.csv"]
+
+
 def test_pathcompleter_completes_directories_with_only_directories():
     # setup: create a test dir with 10 files
     test_dir = tempfile.mkdtemp()

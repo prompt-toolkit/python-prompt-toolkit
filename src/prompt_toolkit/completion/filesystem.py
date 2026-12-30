@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Iterable
+from pathlib import PurePath
 
 from prompt_toolkit.completion import CompleteEvent, Completer, Completion
 from prompt_toolkit.document import Document
@@ -56,7 +57,9 @@ class PathCompleter(Completer):
 
             # Directories where to look.
             dirname = os.path.dirname(text)
-            if dirname:
+            if dirname and PurePath(text).is_absolute():
+                directories = [dirname]
+            elif dirname:
                 directories = [
                     os.path.dirname(os.path.join(p, text)) for p in self.get_paths()
                 ]
