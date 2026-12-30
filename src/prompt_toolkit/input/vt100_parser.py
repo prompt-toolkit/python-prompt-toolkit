@@ -91,7 +91,8 @@ class Vt100Parser:
         self.reset()
 
     def reset(self, request: bool = False) -> None:
-        self._in_bracketed_paste = False
+        self._paste_buffer: list[str] | None = None
+        self._paste_tail = ""
         self._start_parser()
 
     def _start_parser(self) -> None:
@@ -185,8 +186,7 @@ class Vt100Parser:
                 self._call_handler(k, insert_text if i == 0 else "")
         else:
             if key == Keys.BracketedPaste:
-                self._in_bracketed_paste = True
-                self._paste_buffer = ""
+                self._paste_buffer = []
             else:
                 self.feed_key_callback(KeyPress(key, insert_text))
 
@@ -196,37 +196,34 @@ class Vt100Parser:
 
         :param data: Input string (unicode).
         """
-        # Handle bracketed paste. (We bypass the parser that matches all other
-        # key presses and keep reading input until we see the end mark.)
-        # This is much faster then parsing character by character.
-        if self._in_bracketed_paste:
-            self._paste_buffer += data
-            end_mark = "\x1b[201~"
+        # A read can contain multiple pastes interleaved with ordinary keys.
+        end_mark = "\x1b[201~"
+        # Only the last few characters of a previous read can overlap the
+        # end marker. Avoid copying and rescanning the entire paste.
+        if self._paste_tail:
+            data = self._paste_tail + data
+            self._paste_tail = ""
 
-            if end_mark in self._paste_buffer:
-                end_index = self._paste_buffer.index(end_mark)
+        pos = 0
+        while pos < len(data):
+            if self._paste_buffer is None:
+                self._input_parser.send(data[pos])
+                pos += 1
+                continue
 
-                # Feed content to key bindings.
-                paste_content = self._paste_buffer[:end_index]
-                self.feed_key_callback(KeyPress(Keys.BracketedPaste, paste_content))
+            end = data.find(end_mark, pos)
+            if end == -1:
+                split = max(pos, len(data) - len(end_mark) + 1)
+                if split > pos:
+                    self._paste_buffer.append(data[pos:split])
+                self._paste_tail = data[split:]
+                return
 
-                # Quit bracketed paste mode and handle remaining input.
-                self._in_bracketed_paste = False
-                remaining = self._paste_buffer[end_index + len(end_mark) :]
-                self._paste_buffer = ""
-
-                self.feed(remaining)
-
-        # Handle normal input character by character.
-        else:
-            for i, c in enumerate(data):
-                if self._in_bracketed_paste:
-                    # Quit loop and process from this position when the parser
-                    # entered bracketed paste.
-                    self.feed(data[i:])
-                    break
-                else:
-                    self._input_parser.send(c)
+            self._paste_buffer.append(data[pos:end])
+            content = "".join(self._paste_buffer)
+            self._paste_buffer = None
+            pos = end + len(end_mark)
+            self.feed_key_callback(KeyPress(Keys.BracketedPaste, content))
 
     def flush(self) -> None:
         """
