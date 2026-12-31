@@ -765,23 +765,19 @@ class Buffer:
 
     def delete_before_cursor(self, count: int = 1) -> str:
         """
-        Delete specified number of characters before cursor and return the
+        Delete up to `count` characters before the cursor and return the
         deleted text.
         """
         assert count >= 0
         deleted = ""
 
         if self.cursor_position > 0:
-            deleted = self.text[self.cursor_position - count : self.cursor_position]
-
-            new_text = (
-                self.text[: self.cursor_position - count]
-                + self.text[self.cursor_position :]
-            )
-            new_cursor_position = self.cursor_position - len(deleted)
+            start = max(0, self.cursor_position - count)
+            deleted = self.text[start : self.cursor_position]
+            new_text = self.text[:start] + self.text[self.cursor_position :]
 
             # Set new Document atomically.
-            self.document = Document(new_text, new_cursor_position)
+            self.document = Document(new_text, start)
 
         return deleted
 

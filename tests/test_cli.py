@@ -177,6 +177,11 @@ def test_emacs_cursor_movements():
     assert result.text == "hello worl"
     assert result.cursor_position == len("hello worl")
 
+    # Move after "ab", then request three backspaces with Escape-3.
+    result, cli = _feed_cli_with_input("abcdef\x01\x06\x06\x1b3\x7f\r")
+    assert result.text == "cdef"
+    assert result.cursor_position == 0
+
     # Delete (delete-char)
     result, cli = _feed_cli_with_input("hello world\x01\x1b[3~\r")
     assert result.text == "ello world"
