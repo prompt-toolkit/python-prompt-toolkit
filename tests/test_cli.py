@@ -5,11 +5,13 @@ input and check the result.
 
 from __future__ import annotations
 
+import asyncio
 from functools import partial
 
 import pytest
 
 from prompt_toolkit.clipboard import ClipboardData, InMemoryClipboard
+from prompt_toolkit.completion import WordCompleter
 from prompt_toolkit.enums import EditingMode
 from prompt_toolkit.filters import ViInsertMode
 from prompt_toolkit.history import InMemoryHistory
@@ -18,7 +20,7 @@ from prompt_toolkit.input.vt100_parser import ANSI_SEQUENCES
 from prompt_toolkit.key_binding.bindings.named_commands import prefix_meta
 from prompt_toolkit.key_binding.key_bindings import KeyBindings
 from prompt_toolkit.output import DummyOutput
-from prompt_toolkit.shortcuts import PromptSession
+from prompt_toolkit.shortcuts import CompleteStyle, PromptSession
 
 
 def _history():
@@ -69,6 +71,34 @@ def test_simple_text_input():
     result, cli = _feed_cli_with_input("hello\r")
     assert result.text == "hello"
     assert cli.current_buffer.text == "hello"
+
+
+def test_readline_completions_with_bottom_toolbar():
+    output = []
+
+    class RecordingOutput(DummyOutput):
+        def write(self, data):
+            output.append(data)
+            if data == "apple":
+                # Wait for the completions before accepting the prompt.
+                inp.send_text("\r")
+
+    with create_pipe_input() as inp:
+        session = PromptSession(
+            "> ",
+            input=inp,
+            output=RecordingOutput(),
+            complete_style=CompleteStyle.READLINE_LIKE,
+            completer=WordCompleter(["apple", "apricot"]),
+            bottom_toolbar="toolbar",
+        )
+        inp.send_text("ap\t")
+        assert asyncio.run(asyncio.wait_for(session.prompt_async(), 5)) == "ap"
+
+    before, after = "".join(output).split("apple")
+    assert "> ap" in before
+    assert "toolbar" not in before.rsplit("> ap", 1)[1]
+    assert "toolbar" in after
 
 
 def test_emacs_cursor_movements():
