@@ -312,6 +312,7 @@ class Application(Generic[_AppResult]):
         #: It can be used as a key for caching certain information during one
         #: rendering.
         self.render_counter = 0
+        self._rendering_as_done = False
 
         # Invalidate flag. When 'True', a repaint has been scheduled.
         self._invalidated = False
@@ -516,8 +517,13 @@ class Application(Generic[_AppResult]):
                     if self.erase_when_done:
                         self.renderer.erase()
                     else:
-                        # Draw in 'done' state and reset renderer.
-                        self.renderer.render(self, self.layout, is_done=render_as_done)
+                        # A temporary final redraw (e.g. before readline
+                        # completions) doesn't complete the application future.
+                        self._rendering_as_done = True
+                        try:
+                            self.renderer.render(self, self.layout, is_done=True)
+                        finally:
+                            self._rendering_as_done = False
                 else:
                     self.renderer.render(self, self.layout)
 

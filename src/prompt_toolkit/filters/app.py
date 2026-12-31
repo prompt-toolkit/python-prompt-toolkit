@@ -180,9 +180,10 @@ def has_arg() -> bool:
 @Condition
 def is_done() -> bool:
     """
-    True when the CLI is returning, aborting or exiting.
+    True when the CLI is done or being rendered in its done state.
     """
-    return get_app().is_done
+    app = get_app()
+    return app.is_done or app._rendering_as_done
 
 
 @Condition
