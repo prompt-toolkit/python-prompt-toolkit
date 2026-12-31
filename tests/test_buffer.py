@@ -44,6 +44,14 @@ def test_backspace(_buffer):
     assert _buffer.cursor_position == len("some_t")
 
 
+def test_delete_before_cursor_past_start(_buffer):
+    _buffer.insert_text("hello")
+
+    assert _buffer.delete_before_cursor(count=6) == "hello"
+    assert _buffer.text == ""
+    assert _buffer.cursor_position == 0
+
+
 def test_cursor_up(_buffer):
     # Cursor up to a line thats longer.
     _buffer.insert_text("long line1\nline2")
