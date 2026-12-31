@@ -630,13 +630,14 @@ class PromptSession(Generic[_T]):
             preview_search=True,
         )
 
+        wrap_lines = dyncond("wrap_lines")
         default_buffer_window = Window(
             default_buffer_control,
             height=self._get_default_buffer_control_height,
             get_line_prefix=partial(
                 self._get_line_prefix, get_prompt_text_2=get_prompt_text_2
             ),
-            wrap_lines=dyncond("wrap_lines"),
+            wrap_lines=wrap_lines,
         )
 
         @Condition
@@ -653,6 +654,7 @@ class PromptSession(Generic[_T]):
                         Window(
                             FormattedTextControl(get_prompt_text_1),
                             dont_extend_height=True,
+                            wrap_lines=wrap_lines,
                         ),
                         Condition(has_before_fragments),
                     ),

@@ -71,6 +71,37 @@ def test_simple_text_input():
     assert cli.current_buffer.text == "hello"
 
 
+def test_wrap_prompt_above_input():
+    output = DummyOutput()
+    width = output.get_size().columns
+    first_row = "x" * width
+    screens = []
+
+    def capture_screen(app):
+        screen = app.renderer.last_rendered_screen
+        if screen is not None:
+            screens.append(screen)
+
+    with create_pipe_input() as inp:
+        session = PromptSession(first_row + "end\n> ", input=inp, output=output)
+        session.app.after_render += capture_screen
+
+        # Reuse the session so changes to wrap_lines take effect on both windows.
+        for wrap_lines, expected in [
+            (None, [first_row, "end", "> yes"]),
+            (False, [first_row, "> yes", ""]),
+            (True, [first_row, "end", "> yes"]),
+        ]:
+            screens.clear()
+            inp.send_text("\r")
+            assert session.prompt(default="yes", wrap_lines=wrap_lines) == "yes"
+            rows = screens[0].data_buffer
+            assert [
+                "".join(rows[y][x].char for x in range(width)).rstrip()
+                for y in range(3)
+            ] == expected
+
+
 def test_emacs_cursor_movements():
     """
     Test cursor movements with Emacs key bindings.
