@@ -67,6 +67,7 @@ from prompt_toolkit.layout.margins import (
     NumberedMargin,
     ScrollbarMargin,
 )
+from prompt_toolkit.layout.mouse_handlers import MouseHandlers
 from prompt_toolkit.layout.processors import (
     AppendAutoSuggestion,
     BeforeInput,
@@ -74,6 +75,7 @@ from prompt_toolkit.layout.processors import (
     PasswordProcessor,
     Processor,
 )
+from prompt_toolkit.layout.screen import Screen, WritePosition
 from prompt_toolkit.lexers import DynamicLexer, Lexer
 from prompt_toolkit.mouse_events import MouseEvent, MouseEventType
 from prompt_toolkit.utils import get_cwidth
@@ -474,6 +476,44 @@ class Button:
         return self.window
 
 
+class _FrameRows(HSplit):
+    """Honor the frame's maximum width even when the parent offers more space."""
+
+    def write_to_screen(
+        self,
+        screen: Screen,
+        mouse_handlers: MouseHandlers,
+        write_position: WritePosition,
+        parent_style: str,
+        erase_bg: bool,
+        z_index: int | None,
+    ) -> None:
+        pos = write_position
+        width = min(pos.width, self.preferred_width(pos.width).max)
+        super().write_to_screen(
+            screen,
+            mouse_handlers,
+            WritePosition(pos.xpos, pos.ypos, width, pos.height),
+            parent_style,
+            erase_bg,
+            z_index,
+        )
+
+
+class _FrameBody(VSplit):
+    """Put any extra space before the right border, for instance with a wide title."""
+
+    def _divide_widths(self, width: int) -> list[int] | None:
+        body = self.children[1].preferred_width(width)
+        available = width - 2
+        if available < body.min:
+            return None
+
+        size = min(available, body.max)
+        # VSplit inserts a padding window between each pair of children.
+        return [1, 0, size, available - size, 1]
+
+
 class Frame:
     """
     Draw a border around any container, optionally with a title text.
@@ -534,22 +574,19 @@ class Frame:
         def has_title() -> bool:
             return bool(self.title)
 
-        self.container = HSplit(
+        self.container = _FrameRows(
             [
                 ConditionalContainer(
                     content=top_row_with_title,
                     filter=has_title,
                     alternative_content=top_row_without_title,
                 ),
-                VSplit(
+                _FrameBody(
                     [
                         fill(width=1, char=Border.VERTICAL),
                         DynamicContainer(lambda: self.body),
                         fill(width=1, char=Border.VERTICAL),
-                        # Padding is required to make sure that if the content is
-                        # too small, the right frame border is still aligned.
-                    ],
-                    padding=0,
+                    ]
                 ),
                 VSplit(
                     [
