@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from typing import TYPE_CHECKING, Union, cast
 
 from prompt_toolkit.mouse_events import MouseEvent
@@ -171,6 +171,12 @@ def merge_formatted_text(items: Iterable[AnyFormattedText]) -> AnyFormattedText:
     """
 
     def _merge_formatted_text() -> AnyFormattedText:
+        nonlocal items
+        # Keep one-shot iterators reusable across redraws, but render callables
+        # afresh each time.
+        if isinstance(items, Iterator):
+            items = list(items)
+
         result = FormattedText()
         for i in items:
             result.extend(to_formatted_text(i))

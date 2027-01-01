@@ -290,6 +290,15 @@ def test_merge_formatted_text():
     ]
 
 
+def test_merge_formatted_text_with_iterator():
+    label = "ready"
+    result = merge_formatted_text(iter(["Status: ", lambda: label]))
+
+    assert to_formatted_text(result) == [("", "Status: "), ("", "ready")]
+    label = "done"
+    assert to_formatted_text(result) == [("", "Status: "), ("", "done")]
+
+
 def test_pygments_tokens():
     text = [
         (("A", "B"), "hello"),  # Token.A.B
