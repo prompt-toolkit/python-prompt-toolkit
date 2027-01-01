@@ -188,6 +188,74 @@ def test_emacs_cursor_movements():
     assert result.cursor_position == len("hello")
 
 
+@pytest.mark.parametrize(
+    "text,cursor,argument,end",
+    [
+        ("x", 0, "", 1),
+        ("x y", 0, "", 1),
+        ("abc def", 2, "", 3),
+        ("a(123)", 0, "", 1),
+        ("a(123)", 0, "\x1b2", 5),
+        ("x y z", 0, "\x1b2", 3),
+        ("x y", 0, "\x1b0", 0),
+        ("x y", 0, "\x1b3", 0),
+        ("foo.bar", 0, "\x1b2", 4),
+        ("foo.bar", 3, "", 7),
+        ("foo::bar", 3, "", 5),
+        ("x_ y", 1, "", 2),
+        ("  x y", 0, "", 3),
+        ("", 0, "", 0),
+        ("   ", 0, "", 0),
+        ("abc", 3, "", 3),
+        ("é z", 0, "", 1),
+        ("café z", 3, "", 4),
+        ("éclair x", 0, "\x1b2", 8),
+        ("a\u0301 z", 0, "", 2),
+        ("x e\u0301", 0, "\x1b2", 4),
+        ("a\u200d z", 0, "", 2),
+        ("1\ufe0f\u20e3 z", 0, "", 3),
+        ("a—b", 0, "", 2),
+        ("é.", 0, "", 1),
+        ("x éclair y", 0, "\x1b3", 10),
+        ("x café z", 0, "\x1b3", 8),
+        ("x я z", 0, "\x1b2", 3),
+        ("x foo_bar", 0, "\x1b2", 9),
+        ("x .. y", 0, "\x1b2", 6),
+        ("x .. y", 0, "\x1b3", 0),
+    ],
+)
+@pytest.mark.parametrize("kill", [False, True])
+def test_emacs_forward_word_boundary(text, cursor, argument, end, kill):
+    keys = "\x1bd" if kill else "\x1bf"
+    result, cli = _feed_cli_with_input(
+        "\x1b[200~" + text + "\x1b[201~\x01" + "\x06" * cursor + argument + keys + "\r"
+    )
+    if kill:
+        assert result.text == text[:cursor] + text[end:]
+        assert result.cursor_position == cursor
+        assert cli.clipboard.get_data().text == text[cursor:end]
+    else:
+        assert result.text == text
+        assert result.cursor_position == end
+
+
+@pytest.mark.parametrize(
+    "keys,expected,clipboard",
+    [
+        ("\x1b[1;5C", "x y", ""),
+        ("\x1b[3;5~", " y", "x"),
+        ("\x1b[1;6C\x17", " y", "x"),
+        ("\x00\x1bf\x17", " y", "x"),
+        ("\x1bd\x1bd", "", "x y"),
+    ],
+)
+def test_emacs_forward_word_bindings(keys, expected, clipboard):
+    result, cli = _feed_cli_with_input("x y\x01" + keys + "\r")
+    assert result.text == expected
+    assert result.cursor_position == (1 if keys == "\x1b[1;5C" else 0)
+    assert cli.clipboard.get_data().text == clipboard
+
+
 def test_emacs_kill_multiple_words_and_paste():
     # Using control-w twice should place both words on the clipboard.
     result, cli = _feed_cli_with_input(
