@@ -649,7 +649,7 @@ class ShowTrailingWhiteSpaceProcessor(Processor):
     def __init__(
         self,
         get_char: Callable[[], str] | None = None,
-        style: str = "class:training-whitespace",
+        style: str = "class:trailing-whitespace",
     ) -> None:
         def default_get_char() -> str:
             if "\xb7".encode(get_app().output.encoding(), "replace") == b"?":
