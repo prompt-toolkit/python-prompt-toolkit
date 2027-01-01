@@ -6,6 +6,7 @@ See: http://www.delorie.com/gnu/docs/readline/rlman_13.html
 
 from __future__ import annotations
 
+import string
 from collections.abc import Callable
 from typing import TypeVar, cast
 
@@ -123,6 +124,36 @@ def backward_char(event: E) -> None:
     buff.cursor_position += buff.document.get_cursor_left_position(count=event.arg)
 
 
+def _find_next_word_ending(document: Document, count: int) -> int | None:
+    """Include a final word character only at an unambiguous word boundary."""
+    start = document.cursor_position
+    current = document.current_char
+    following = document.text[start + 1 : start + 2]
+    if (
+        count > 0
+        and (current.isalnum() or current == "_")
+        and (
+            not following
+            or following.isspace()
+            or (following in string.punctuation and following != "_")
+        )
+    ):
+        if count == 1:
+            return 1
+
+        end = document.find_next_word_ending(
+            include_current_position=True, count=count, WORD=True
+        )
+        if end is not None and all(
+            c.isalnum() or c.isspace() or c == "_"
+            for c in document.text[start : start + end]
+        ):
+            return end
+
+    # shortcut: keep ambiguous spans unchanged until Emacs has its own word matcher.
+    return document.find_next_word_ending(count=count)
+
+
 @register("forward-word")
 def forward_word(event: E) -> None:
     """
@@ -130,7 +161,7 @@ def forward_word(event: E) -> None:
     digits.
     """
     buff = event.current_buffer
-    pos = buff.document.find_next_word_ending(count=event.arg)
+    pos = _find_next_word_ending(buff.document, count=event.arg)
 
     if pos:
         buff.cursor_position += pos
@@ -375,7 +406,7 @@ def kill_word(event: E) -> None:
     end of the next word. Word boundaries are the same as forward-word.
     """
     buff = event.current_buffer
-    pos = buff.document.find_next_word_ending(count=event.arg)
+    pos = _find_next_word_ending(buff.document, count=event.arg)
 
     if pos:
         deleted = buff.delete(count=pos)
