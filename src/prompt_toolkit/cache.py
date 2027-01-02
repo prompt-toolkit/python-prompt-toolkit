@@ -92,16 +92,20 @@ class FastDictCache(dict[_K, _V]):
         self.size = size
 
     def __missing__(self, key: _K) -> _V:
-        # Remove the oldest key when the size is exceeded.
-        if len(self) > self.size:
-            key_to_remove = self._keys.popleft()
-            if key_to_remove in self:
-                del self[key_to_remove]
-
         result = self.get_value(*key)
         self[key] = result
         self._keys.append(key)
+
+        # Remove the oldest key when the size is exceeded.
+        while len(self) > self.size and self._keys:
+            key_to_remove = self._keys.popleft()
+            self.pop(key_to_remove, None)
+
         return result
+
+    def clear(self) -> None:
+        super().clear()
+        self._keys.clear()
 
 
 _F = TypeVar("_F", bound=Callable[..., object])
