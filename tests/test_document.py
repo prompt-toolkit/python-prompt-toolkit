@@ -5,6 +5,7 @@ import re
 import pytest
 
 from prompt_toolkit.document import Document
+from prompt_toolkit.selection import SelectionState, SelectionType
 
 
 @pytest.fixture
@@ -79,3 +80,16 @@ def test_get_word_before_cursor_with_whitespace_and_pattern():
 
     _FIND_WORD_RE = re.compile(r"([a-zA-Z0-9_]+|[^a-zA-Z0-9_\s]+)")
     assert document.get_word_before_cursor(pattern=_FIND_WORD_RE) == ""
+
+
+@pytest.mark.parametrize("vi", [False, True])
+@pytest.mark.parametrize("line", ["xyz", "x", ""])
+def test_cut_last_line_without_newline(monkeypatch, vi, line):
+    monkeypatch.setattr("prompt_toolkit.document.vi_mode", lambda: vi)
+    selection = SelectionState(2, SelectionType.LINES)
+    document = Document("a\n" + line, cursor_position=2, selection=selection)
+
+    assert list(document.selection_ranges()) == [(2, len(document.text))]
+    remaining, clipboard = document.cut_selection()
+    assert remaining.text == "a\n"
+    assert clipboard.text == line

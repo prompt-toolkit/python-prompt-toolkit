@@ -939,10 +939,11 @@ class Document:
                 if self.selection.type == SelectionType.LINES:
                     from_ = max(0, self.text.rfind("\n", 0, from_) + 1)
 
-                    if self.text.find("\n", to) >= 0:
-                        to = self.text.find("\n", to)
-                    else:
-                        to = len(self.text) - 1
+                    to = self.text.find("\n", to)
+                    if to == -1:
+                        # There is no trailing newline to include in Vi mode.
+                        yield from_, len(self.text)
+                        return
 
                 # In Vi mode, the upper boundary is always included. For Emacs,
                 # that's not the case.
