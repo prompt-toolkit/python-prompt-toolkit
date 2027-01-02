@@ -5,6 +5,7 @@ import re
 import shutil
 import tempfile
 from contextlib import contextmanager
+from types import MappingProxyType
 
 from prompt_toolkit.completion import (
     CompleteEvent,
@@ -442,6 +443,14 @@ def test_nested_completer():
         Document("show ip interface br"), CompleteEvent()
     )
     assert {c.text for c in completions} == {"brief"}
+
+
+def test_nested_completer_read_only_mapping():
+    commands = MappingProxyType({"clock": None})
+    completer = NestedCompleter.from_nested_dict({"show": commands})
+
+    completions = completer.get_completions(Document("show "), CompleteEvent())
+    assert [c.text for c in completions] == ["clock"]
 
 
 def test_deduplicate_completer():

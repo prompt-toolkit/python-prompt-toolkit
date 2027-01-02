@@ -67,7 +67,7 @@ class NestedCompleter(Completer):
         for key, value in data.items():
             if isinstance(value, Completer):
                 options[key] = value
-            elif isinstance(value, dict):
+            elif isinstance(value, Mapping):
                 options[key] = cls.from_nested_dict(value)
             elif isinstance(value, set):
                 options[key] = cls.from_nested_dict(dict.fromkeys(value))
